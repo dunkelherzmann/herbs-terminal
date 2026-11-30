@@ -28,41 +28,52 @@ It runs on macOS 15 or later (Apple silicon), Windows 10 and 11 (64-bit) and Lin
 
 ## Installing
 
-There are no ready-made downloads yet: you build it on the computer it will run on. Each script below makes the app and installs it. You need git and [Rust](https://rustup.rs) on every system.
+Ready-made files for all three systems are on the [Releases](https://github.com/dunkelherzmann/herbs-terminal/releases) page, with their checksums in `SHA256SUMS.txt`. They aren't signed by Apple or Microsoft, so each system asks once before opening them, as described below. Or build it yourself (further down).
 
-**macOS** (15 or later, Apple silicon). Apple's Command Line Tools come first:
+**macOS** (15 or later, Apple silicon): download `Herbs-Terminal-<version>-macOS.zip`, open it, and move **Herb's Terminal** to Applications. macOS refuses it the first time: go to System Settings ▸ Privacy & Security and click **Open Anyway**, or run
 
 ```sh
-xcode-select --install
-git clone https://github.com/dunkelherzmann/herbs-terminal.git
-cd herbs-terminal
-macos/scripts/build.sh --install
+sudo xattr -cr "/Applications/Herb's Terminal.app"
 ```
 
-It copies `Herb's Terminal.app` to Applications. An app built on your own Mac opens without a Gatekeeper warning. To move it to another Mac, run `sudo xattr -cr "/Applications/Herb's Terminal.app"` there, or use **Open Anyway** in System Settings ▸ Privacy & Security.
+It also runs from any other folder, without installing.
 
-**Linux** (Flatpak). The script installs the Flatpak builder and the GNOME 49 runtime for your account if they're missing:
+**Linux** (x86_64): download `Herbs-Terminal-<version>-linux-x86_64.flatpak`, then run:
 
 ```sh
-git clone https://github.com/dunkelherzmann/herbs-terminal.git
-cd herbs-terminal
-sh linux/scripts/flatpak.sh --install
+flatpak install --user Herbs-Terminal-<version>-linux-x86_64.flatpak
 flatpak run org.herbsterminal.app
 ```
 
-To use it without installing, `sh linux/scripts/portable.sh` makes a single file in `dist/` that runs on systems at least as new as yours.
+This also installs the GNOME 49 runtime from Flathub if you don't have it yet. To use it without installing, download `herbs-terminal-<version>-linux-x86_64` and make it executable (`chmod +x`). That file needs a recent system (glibc 2.44, as in Ubuntu 26.10), so use the Flatpak on older ones.
 
-**Windows** (10 or 11, 64-bit). You need the Visual Studio Build Tools (C++) and [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). In PowerShell:
+**Windows** (10 or 11, 64-bit): the simplest way is the install script. Open PowerShell as administrator (right-click Start ▸ **Terminal (Admin)**) and paste:
 
 ```powershell
-git clone https://github.com/dunkelherzmann/herbs-terminal.git
-cd herbs-terminal
-powershell -ExecutionPolicy Bypass -File windows\scripts\build.ps1 -Install
+irm https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-windows.ps1 | iex
 ```
 
-It installs for every account in Program Files, and Windows asks for administrator rights. The portable `HerbsTerminal.exe` stays in `dist\`, with a copy on your desktop. Settings ▸ Apps removes the installed one.
+It downloads the latest installer, checks it against the release's `SHA256SUMS.txt` and installs the app for every account in Program Files. SmartScreen doesn't step in, because it only checks files a browser marked as downloaded, and no security setting is changed. Run it again to update. Notes:
 
-None of the installers replaces a copy that's running (on Windows, close it first). Settings and saved logins are kept when you update. They live in `~/Library/Application Support/HerbsTerminal` on the Mac, `~/.config/herbs-terminal` on Linux (`~/.var/app/org.herbsterminal.app/config/herbs-terminal` for the Flatpak) and `%APPDATA%\HerbsTerminal` on Windows.
+- **Administrator rights are needed.** If you start it without them, Windows asks.
+- **Smart App Control** (Windows 11) blocks every unsigned program. If it's On, the script stops and says so. It doesn't turn it off for you.
+
+Or download `Herbs-Terminal-<version>-Windows-Setup.exe` and open it: SmartScreen says "Windows protected your PC", so click **More info**, then **Run anyway**. The zip holds the same installer with the install script beside it. To use it without installing, download `Herbs-Terminal-<version>-Windows-portable.exe` and open it. Settings ▸ Apps removes the installed one.
+
+Quit a running copy before you update it. Settings and saved logins are kept. They live in `~/Library/Application Support/HerbsTerminal` on the Mac, `~/.config/herbs-terminal` on Linux (`~/.var/app/org.herbsterminal.app/config/herbs-terminal` for the Flatpak) and `%APPDATA%\HerbsTerminal` on Windows.
+
+### Building it yourself
+
+You need git and [Rust](https://rustup.rs) on every system. Clone it first:
+
+```sh
+git clone https://github.com/dunkelherzmann/herbs-terminal.git
+cd herbs-terminal
+```
+
+- **macOS:** `xcode-select --install` once, then `macos/scripts/build.sh --install`. An app built on your own Mac opens without a warning.
+- **Linux:** `sh linux/scripts/flatpak.sh --install`, which fetches the Flatpak builder and the GNOME 49 SDK if they're missing. `sh linux/scripts/portable.sh` makes the single file.
+- **Windows:** the Visual Studio Build Tools (C++) and [Inno Setup 6](https://jrsoftware.org/isinfo.php), then `powershell -ExecutionPolicy Bypass -File windows\scripts\build.ps1 -Install`.
 
 ## Before you use it
 
@@ -98,7 +109,7 @@ macos/Assets/    the app icon
 linux/           the Flatpak, the portable build and the test session
 windows/         build.ps1, the installer and its install script
 parity/          the feature list and the feature tests
-scripts/         version.sh, check.sh and mutants.sh
+scripts/         version.sh, check.sh, mutants.sh and release.sh
 dist/            build output (gitignored)
 ```
 

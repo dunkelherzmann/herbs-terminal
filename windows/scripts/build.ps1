@@ -48,5 +48,5 @@ Write-Host "  $exe"
 Write-Host "  $setup"
 Write-Host "  $zip"
 if ($Install) {
-    & (Join-Path $root 'windows\install-windows.ps1') -Installer $setup
+    & (Join-Path $root 'windows\install-windows.ps1') -Installer $setup -SkipChecksum
 }
