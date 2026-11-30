@@ -211,7 +211,7 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [x] Windows: B40 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
 - [x] 2026-11-30 (Herbert): **The 20 feature tests the Mac run leaves unverified are done with Master Control,** not left to a person ("do the 20 tests with master control, that's what it's for you shouldn't need a person"): W2, W17, P5, B14, R12, X3, X6, G4, A4, L1–L4, Y1 (three), Y2, Y3, Y5, Z5. Windows on the test desktop are read through Master Control's agent (`parity/tests/mac_ax.py`), pixels by `png.py`. Found: upright italics and wide characters drawn too high (B14, in `bugs.md`) and new output not announced (Y1, the 2026-11-28 entry).
   - [x] Mac: all 20 ran on ht-e1 (b67363e) and their pictures were looked at; 18 work. B14 works for colors and styles and mouse reports and is broken for italics and wide characters; Y1's second part is broken. `.investigation/rust/mac-20.json` (X3, X6, G4, L1–L4, Y2, Y3, Y5, Z5), `mac-20b.json` (A4), `mac-20d.json` (the rest), pictures in `pictures-20/`. R12 checks System against the mode this Mac is in; the Mac's own mode isn't switched.
-- [ ] 2026-11-30 (Herbert): **Herb's Terminal is public on GitHub,** with how to install it, what to know first, and a small picture of the Mac's main window in the README; and it's on the profile page.
-  - [ ] Mac
-  - [ ] Linux
-  - [ ] Windows
+- [x] 2026-11-30 (Herbert): **Herb's Terminal is public on GitHub,** with how to install it, what to know first, and a small picture of the Mac's main window in the README; and it's on the profile page.
+  - [x] Mac: github.com/dunkelherzmann/herbs-terminal (2026-11-30), the profile page (dunkelherzmann #2), and 1.1.0 installed.
+  - [x] Linux: 1.1.0 installed as the Flatpak.
+  - [x] Windows: 1.1.0 installed in Program Files.

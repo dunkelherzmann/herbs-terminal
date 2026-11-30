@@ -133,3 +133,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac: unit tests for each, and the full suite (`.investigation/rust/mac-full-h1.json`: only Y1 is broken).
   - [x] Linux: unit tests pass on the Linux laptop, and the full suite (`.investigation/rust/linux-full-final2.json`).
   - [x] Windows: unit tests pass on the PC, and the full suite (`.investigation/rust/windows-full-final.json`: S3 and Y1 are broken; L3 works in the release build, the debug build is slow at its encryption).
+- [ ] 2026-11-30 (Linux, found in testing): **Where only a wide font such as DejaVu Sans is installed, the first-use question's two buttons touch** (by 2 points, in the 80 × 24 window). With Ubuntu's, GNOME's or the Noto fonts they stay apart. Low.
+  - [ ] Linux
