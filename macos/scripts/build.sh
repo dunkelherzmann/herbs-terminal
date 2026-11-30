@@ -15,6 +15,8 @@ BUNDLE_ID="${BUNDLE_ID:-org.herbsterminal.app}"
 EXECUTABLE="herbs-terminal"
 MIN_SYSTEM_VERSION="15.0"
 VERSION="$(sh "$ROOT_DIR/scripts/version.sh")"
+# What About shows (app/build.rs).
+export HT_VERSION="$VERSION"
 
 APP_BUNDLE="$ROOT_DIR/dist/$DISPLAY_NAME.app"
 CONTENTS="$APP_BUNDLE/Contents"

@@ -29,6 +29,8 @@ BUNDLE="$ROOT/dist/Herbs-Terminal-$VERSION-linux-$ARCH.flatpak"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak info org.flatpak.Builder >/dev/null 2>&1 || flatpak install --user -y --noninteractive flathub org.flatpak.Builder
 
+# What About shows: the Flatpak is built without git's history, so it's told.
+printf '%s\n' "$VERSION" > "$ROOT/linux/build-version"
 printf 'Vendoring the crates\n'
 (cd "$ROOT" && cargo vendor --locked --quiet linux/vendor >/dev/null)
 mkdir -p "$ROOT/dist"

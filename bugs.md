@@ -135,3 +135,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Windows: unit tests pass on the PC, and the full suite (`.investigation/rust/windows-full-final.json`: S3 and Y1 are broken; L3 works in the release build, the debug build is slow at its encryption).
 - [ ] 2026-11-30 (Linux, found in testing): **Where only a wide font such as DejaVu Sans is installed, the first-use question's two buttons touch** (by 2 points, in the 80 × 24 window). With Ubuntu's, GNOME's or the Noto fonts they stay apart. Low.
   - [ ] Linux
+- [ ] 2026-11-30 (Herbert): **About says Version 0.1.0, whatever the build.** It showed a number in the Rust project file that nobody raises, on every system, and no test looked at it. Every build is now told its version, About and the test copies show that one, a test compares it with the repository's, and a release's files are checked for it. About also has its line saying what the app is.
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows

@@ -95,7 +95,7 @@ It covers the everyday features of the stock macOS Terminal and Ptyxis, and adds
 - **Edit:** Undo, Redo, Cut, Copy, Paste, Paste Escaped Text, Select All (Ctrl+Shift+A on Linux and Windows), Select None, Paste Selection, Find Next, Find Previous, Use Selection for Find, Jump to Selection, Clear to Start (⌘K), Clear Scrollback (⌥⌘K).
 - **Shell:** the commands listed under Menus and shortcuts below.
 - **Window:** Minimize (⌘M), Zoom, Show Tab 1–8 (⌘1–⌘8) and Show Last Tab (⌘9).
-- Settings… (⌘,), and About Herb's Terminal, which shows the version, the author (dunkelherzmann) and a link to the project on GitHub.
+- Settings… (⌘,), and About Herb's Terminal, which shows the version of the build, what the app is, the author (dunkelherzmann) and a link to the project on GitHub.
 - Hide Herb's Terminal (⌘H) and Quit Herb's Terminal (⌘Q); the last item is Quit on Linux and Exit on Windows.
 
 Every item has a hover hint, and the menus show each shortcut beside its item.

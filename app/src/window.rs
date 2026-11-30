@@ -2900,7 +2900,8 @@ impl Window {
                     ui.vertical_centered(|ui| {
                         ui.label(egui::RichText::new("> HT_").monospace().size(28.0));
                         ui.label(egui::RichText::new("Herb's Terminal").strong().size(16.0));
-                        ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                        ui.label(format!("Version {}", crate::version::version()));
+                        ui.label("A terminal for administrators");
                         ui.add_space(6.0);
                         ui.label("By dunkelherzmann");
                         ui.hyperlink_to("github.com/dunkelherzmann/herbs-terminal", "https://github.com/dunkelherzmann/herbs-terminal");
