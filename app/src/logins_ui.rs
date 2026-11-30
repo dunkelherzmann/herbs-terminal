@@ -124,7 +124,7 @@ pub fn notice(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, text: &str) {
 }
 
 /// The app's own icon, as alerts show it: its tile 52 pt wide (the picture has a margin around the tile).
-fn app_icon(ui: &mut egui::Ui) {
+pub fn app_icon(ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
     let key = egui::Id::unique("app-icon-texture");
     let texture = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(|| {

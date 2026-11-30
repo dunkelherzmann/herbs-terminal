@@ -2898,15 +2898,16 @@ impl Window {
                 }
                 Dialog::About => {
                     ui.vertical_centered(|ui| {
-                        ui.label(egui::RichText::new("> HT_").monospace().size(28.0));
-                        ui.label(egui::RichText::new("Herb's Terminal").strong().size(16.0));
+                        crate::logins_ui::app_icon(ui);
+                        ui.add_space(4.0);
+                        ui.label(egui::RichText::new("Herb's Terminal").family(crate::logins_ui::bold()).color(chrome.text).size(16.0));
                         ui.label(format!("Version {}", crate::version::version()));
                         ui.label("A terminal for administrators");
                         ui.add_space(6.0);
                         ui.label("By dunkelherzmann");
-                        ui.hyperlink_to("github.com/dunkelherzmann/herbs-terminal", "https://github.com/dunkelherzmann/herbs-terminal");
+                        ui.hyperlink_to("github.com/dunkelherzmann/herbs-terminal", "https://github.com/dunkelherzmann/herbs-terminal").on_hover_text("Open the project's page on GitHub.");
                         ui.add_space(10.0);
-                        if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
+                        if ui.button("OK").on_hover_text("OK (Return or Esc)\nClose this.").clicked() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
                             keep = false;
                         }
                     });
