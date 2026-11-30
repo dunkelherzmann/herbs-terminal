@@ -1,0 +1,59 @@
+[package]
+name = "herbs-terminal"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "herbs-terminal"
+path = "src/main.rs"
+
+[dependencies]
+ht-core = { path = "../core" }
+eframe = { version = "0.37.0", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "clipboard", "wayland", "x11"] }
+egui = { version = "0.37.0", features = ["experimental"] }
+egui_extras = "0.37.0"
+alacritty_terminal = "0.26.0"
+arboard = { version = "3.7", features = ["image-data"] }
+rfd = "0.18.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+regex = "1"
+parking_lot = "0.12"
+# Compresses the pages of a printed terminal; already in the tree through image.
+flate2 = "1.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_Diagnostics_Debug", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_UI_Controls_Dialogs", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Time", "Win32_System_Com", "Win32_UI_Shell"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+egui_kittest = { version = "0.37.0", features = ["wgpu", "snapshot"] }
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+winit = { version = "0.30", default-features = false }
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSWindow", "NSResponder", "NSView"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSDictionary", "NSValue", "NSString", "NSObject", "NSData", "NSGeometry", "NSRange"] }
+
+# GNOME's window-button layout, read through the desktop's settings portal (titlebar.rs); already used by egui's
+# accessibility on Linux.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19", default-features = false, features = ["blocking-api", "async-io"] }
+# The audible bell: the desktop rings it (xdg-system-bell), in GNOME's own alert sound; already in the tree through winit.
+wayland-client = { version = "0.31", features = ["system"] }
+# Files dropped under Wayland (wayland_drop.rs) are read on the window toolkit's own connection.
+wayland-backend = { version = "0.3", features = ["client_system"] }
+raw-window-handle = "0.6"
+# The primary selection under Wayland (selecting copies, a middle-click pastes); already in the tree through egui-winit.
+smithay-clipboard = "0.7"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }

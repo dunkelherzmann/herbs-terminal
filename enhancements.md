@@ -1,0 +1,217 @@
+# Enhancements
+
+Every enhancement requested for Herb's Terminal, oldest first. New requests are added at the end and nothing is removed.
+A box is ticked once the change has shipped. A request that covers several systems has a box for each, and its main box is ticked when they're all done.
+
+- [ ] **Herb's Terminal written in Rust, with its own Rust GUI** (egui and alacritty_terminal), built and tested on this Mac first, then Linux and Windows. Nothing goes to GitHub without his OK. *Requested 2026-11-27 · Mac, Linux, Windows.*
+  - [x] Mac: built, installed in /Applications (1.0.298) and tested: feature tests 120 features work, 2 partly checked, 34 not checked automatically yet, none broken; 178 unit tests pass.
+  - [ ] Linux: the same app and window, built and tested on the Linux laptop (Ubuntu 26.10, GNOME on Wayland). Unit tests and lint clean (`.investigation/linux/test-final.log`, `clippy-final.log`); the Flatpak (bundle 1.0.331) is installed for Herbert's account, its shells, ssh and sudo running on the computer itself. Feature tests: `parity/results/linux.md`.
+  - [ ] Windows: the same app and window, built and tested on the PC. Feature tests (2026-11-27): 134 work, 1 broken (a typed ssh), 38 not checked automatically. Recycle Bin with Undo works; unit tests and lint clean; installed on the PC as 1.0.310 (Program Files, Start menu, uninstaller checked; Desktop copy). Feature tests now: `parity/results/windows.md`.
+- [ ] **A Keep on Top button:** a pin toggle in the toolbar between MultiExec and Search (filled and tinted while on) that keeps every window of the app above other apps' windows, full-screen ones included, remembered between launches; also a Main Menu item with a checkmark and a shortcut (⌃⌘T on the Mac, Ctrl+Alt+T on Windows). On Linux (GTK/Wayland) an app can't keep itself above others, so it shows disabled with a hover note pointing to the window manager's Always on Top. *Requested 2026-11-27 · Mac, Linux, Windows.*
+- [x] **No Tailcat.** *Requested 2026-11-27.* Removed everywhere; Keep on Top took its place in the toolbar.
+- [x] **Every text describes only this app and reads like a person wrote it:** UI, hover hints, messages, docs and comments. Each text gets a humanizer pass and an adversarial read. *Requested 2026-11-27.* Done the same day: a fresh-context review of every text; its findings fixed (one name per thing: Color scheme, Color preset, Change Administrator Password, Run Command on Hosts; plain error messages).
+- [x] **Each GUI test run on the Mac adds a desktop in Mission Control that he can switch to and watch,** and removes it when the run ends. He's asked first (Master Control's OK/Cancel pop-up); a private desktop stays the fallback. *Requested 2026-11-27 · Mac.* Seen in several runs on 2026-11-30 while he was at the Mac: every window on the added desktop, which is removed at the end (`.investigation/rust/mac-full-h1.log`).
+- [x] **This is the one Herb's Terminal:** it takes the name, the app id (`org.herbsterminal.app`) and the data folder (`~/Library/Application Support/HerbsTerminal`, so saved logins carry over), replaces the installed app (the replaced copy goes to the Trash), and its trackers start fresh. *Requested 2026-11-27 · Mac, Linux, Windows.* Done on the Mac 2026-11-27: installed as 1.0.298; the data folder and its 4 saved logins were backed up to `HerbsTerminal-backup-2026-11-27` first, and the app reads them (locked until the Administrator Password is entered).
+- [x] **Right-click menu says whom Disconnect ends:** "Disconnect from user@host" while connected. *Found in testing 2026-11-27.*
+- [x] **Find in Terminal with Match Case (Aa), Regular Expression (.*) and Whole Word options,** a search icon, a clear button and a close button, as the design shows. *Found in the look check 2026-11-27.* Unit test and feature tests B8 and W13 pass.
+- [x] **Take Screenshot captures the whole session as one tall picture,** every line of scrollback included, the picture counterpart of Export Session, not just what's in view. *Requested 2026-11-27 · Mac, Linux, Windows.*
+  - [x] Mac: drawn in the terminal's own font and colors, at most 32,768 pixels tall (a longer session keeps its newest lines). Window tests check a 300-line session gives a picture far taller than the view with its first line at the top and its last at the bottom, and that a 1,200-line session keeps its newest lines under the limit; feature tests W7 (the picture grows by 150 printed lines) and M1 pass.
+  - [x] Linux: the window tests and feature tests W7 and M1 pass on the Linux laptop.
+  - [x] Windows: feature tests W7 and M1 pass on the PC; the picture is drawn off the window's thread, so a long session doesn't stall the window.
+- [x] **A submenu opens only after the pointer rests on its row for a second,** or at once when the row is clicked, instead of as soon as the pointer passes over it. *Requested 2026-11-27 · Mac, Linux, Windows.*
+  - [x] Mac: a window test checks it stays closed for half a second, opens after a second, and opens at once on a click.
+  - [x] Linux: the same window test passes on the Linux laptop.
+  - [x] Windows: the same window test passes on the PC (2026-11-30).
+- [x] **The toolbar sits in the title bar on Windows and Linux too, as on the Mac:** one row, with each system's own minimize, maximize and close buttons at its right end and the right-hand buttons (☰ included) moved left to make room. *Requested 2026-11-27 · Windows, Linux.*
+  - [x] Windows: built and tried on the PC (commits 0430c36, a5c5ca2, f6513fd) and installed there (now 1.0.327); the feature suite has run on later builds (`parity/results/windows.md`).
+  - [x] Linux: the app draws GNOME's title row (round minimize, maximize and close where the desktop's button layout puts them, a hairline frame with resize edges), and the same title band on its smaller windows. The Designer passed it (`.investigation/linux/look3/`); in the installed Flatpak 1.0.331.
+- [x] **The Rust app looks like the original Herb's Terminal on every system:** the Designer compares each window with the original's pictures (`.investigation/design/`), and every difference it finds is fixed on the Mac, Windows and Linux. *Requested 2026-11-27 · Mac, Linux, Windows.*
+  - [x] Mac: six Designer rounds; it passed on the pictures of 9f49571 (`.investigation/rust/look9/`), and Herbert's two corrections (a light title bar that stands apart, tabs on their own tiles) came after. Installed as 1.0.327; not merged to `main` yet.
+  - [x] Linux: three Designer rounds; it passed on the Linux laptop's pictures (`.investigation/linux/look3/`), in GNOME's own colours; installed as the Flatpak 1.0.331.
+  - [x] Windows: the Designer passed the PC's pictures of 9f49571 (`.investigation/compare-windows/look8/`); tests and lint clean at 9706007; installed as 1.0.327.
+- [ ] 2026-11-28 (Linux, Windows): **Screen readers are told about new output** (feature test Y1, second part): the terminal's text and caret line reach AT-SPI and UI Automation, but nothing announces what a command prints. The same on every system; read on the Mac too since 2026-11-30 (`.investigation/rust/mac-20d.json`). Spec §8 Accessibility.
+  - [ ] Linux
+  - [ ] Windows
+- [ ] 2026-11-28 (Windows): **A typed `ssh` is followed in Windows PowerShell and Command Prompt.** On the Mac the shell integration announces where a typed ssh goes; Windows has none yet (Connect via SSH is followed). Feature test S3. Spec §4 Typed ssh.
+  - [ ] Windows
+- [ ] 2026-11-28 (Windows): **The explorer follows a login typed into the terminal,** not only one with a key or the Connect password: a password typed there can't be handed to the explorer's own login, since Windows' ssh shares no connection. Spec §4 On Windows.
+  - [ ] Windows
+- [ ] 2026-11-28 (Windows): **A Recycle Bin place in the explorer's side pane.** Spec §5 Navigating.
+  - [ ] Windows
+- [ ] 2026-11-28 (Linux): **The portable version runs on older systems.** It needs glibc 2.44 (Ubuntu 26.10, the system it was built on); a build for older systems needs an older build machine or a container image (the Flatpak runs everywhere). Spec §1.
+  - [ ] Linux
+- [ ] 2026-11-28 (Linux): **Run the feature suite against the portable binary, and look at the dock icon,** focused panes, hover texts and Keep on Top's hint in Herbert's own session (the headless test session can't give a window focus or show hover texts). Spec §2.
+  - [ ] Linux
+- [ ] 2026-11-28 (Linux): **Pictures for the Designer, taken in Herbert's session:** a focused split and find bar, a hover text, the dock icon, and GNOME Files light and dark as the colour reference. Low, per the Designer.
+  - [ ] Linux
+- [ ] 2026-11-28 (Linux): **Master Control reads a Flatpak app's accessibility tree.** The bus names the Flatpak's proxy process, not the app, and Master Control finds an app by its process; `parity/tests/atspi.py` finds a Flatpak test copy by its parity@scene title row. A fix for Master Control.
+  - [ ] Linux
+- [x] 2026-11-28 (Mac, Linux, Windows): **One set of trackers for every platform.** His request: SPECIFICATION.md as the spec, no pending.md; open port items moved into the trackers. In branch `docs/tracker-standard`.
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows
+<!-- 2026-11-29: Herbert's picks from the comparison with xterm, iTerm2, MobaXterm, Terminal.app, Ptyxis and Hyper (`.investigation/compare-originals/SUMMARY.md`), easiest first. -->
+- [x] 2026-11-29 (Herbert, comparison): **The bell sounds and flashes by default** on every system, as Ptyxis does (now sound only).
+  - [x] Mac: B16, B6 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B16, B6 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B16, B6 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Alt works as Meta by default on Linux,** so Alt+b, Alt+f and Alt+. work at a bash or zsh prompt, as in Ptyxis.
+  - [x] Linux: R13 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **New windows open at 80 × 24 on Linux,** Ptyxis's size (100 × 30 now).
+  - [x] Linux: R3, R10, W5 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **The cursor blinks only when the desktop says so on Linux** (GNOME's cursor-blink setting), as in Ptyxis.
+  - [x] Linux: R14 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Alt+9 goes to tab 9 on Linux,** not the last tab, as in Ptyxis.
+  - [x] Linux: T12 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Ctrl+Shift+Q closes the window on Linux,** as in Ptyxis; it quits the app now.
+  - [x] Linux: W21 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`); on the Mac and Windows Ctrl+Shift+Q/⌘Q still quits.
+- [x] 2026-11-29 (Herbert, comparison): **New tabs open at the end of the strip on Linux,** as in Ptyxis (next to the current one now).
+  - [x] Linux: T13 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **⌘W closes the pane while a tab has several,** as in iTerm2 and Hyper (Close Pane is ⌥⌘W now).
+  - [x] Mac: P7 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: P7 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: P7 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **⇧⌘S exports the selected text,** as in Terminal.app; Take Screenshot moves to another key.
+  - [x] Mac: W22 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: W22 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: W22 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Find: Return goes to the next match,** as in iTerm2 and Terminal.app (it goes to the one above now).
+  - [x] Mac: B17 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B17 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B17 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Find keys: ⌘G and ⇧⌘G for the next and previous match, ⌘E to search for the selection, ⌘J to jump to the selection,** as in iTerm2 and Terminal.app.
+  - [x] Mac: B18, B19 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B18, B19 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B18, B19 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Select None,** as in Ptyxis.
+  - [x] Mac: B20 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B20 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B20 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **A short "Copied" notice when text is copied,** as in Ptyxis.
+  - [x] Mac: B21 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B21 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B21 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Close Other Tabs,** as in Ptyxis.
+  - [x] Mac: T14 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: T14 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: T14 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Duplicate Tab,** as in MobaXterm.
+  - [x] Mac: T15 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: T15 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: T15 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Use Option as Meta and Allow Mouse Reporting as menu toggles,** as in Terminal.app and iTerm2.
+  - [x] Mac: M10 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: M10 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: M10 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Ctrl+wheel (⌘+wheel on the Mac) zooms,** as in Ptyxis and Hyper.
+  - [x] Mac: B22 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B22 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B22 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Copy on select, as an option,** as in iTerm2, MobaXterm and Hyper.
+  - [x] Mac: R15 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: R15 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: R15 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Right-click pastes, as an option,** as in MobaXterm and Hyper.
+  - [x] Mac: R16 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: R16 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: R16 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Paste Selection (⇧⌘V) pastes the selected text without copying it first,** as in iTerm2.
+  - [x] Mac: B23 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B23 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B23 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Tabs take their name from the shell's title** instead of "Terminal N", as in Ptyxis.
+  - [x] Mac: T16 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: T16 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: T16 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **A drop is sent as a bracketed paste when the program asks for one,** as in Ptyxis (ordinary paste already is).
+  - [x] Mac: B24 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B24 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B24 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Esc and other control characters are taken out of pasted text,** as VTE and xterm do.
+  - [x] Mac: B25 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B25 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B25 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Ask before a remote program sets the clipboard (OSC 52).** Ptyxis ignores it, xterm blocks it by default; ours allows it silently.
+  - [x] Mac: B26 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B26 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B26 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Double-click word rules like Ptyxis's:** `a,b` selects as one word, `foo;bar` splits.
+  - [x] Mac: B27 pass (`.investigation/rust/picks1-25-mac-head.json` (f6c6573), the look fixes rerun in `look-fix-mac.json` and `look-fix2-mac.json` (b6a70f3); the build before fails them (`picks1-old.json`, `picks12-20-old.json`, `picks21-24-old.json`, `pick25-old.json`)).
+  - [x] Linux: B27 pass (Linux laptop, `.investigation/rust/linux-e0a65bc.json` and `linux-b6a70f3.json`).
+  - [x] Windows: B27 pass (PC, `.investigation/rust/windows-e0a65bc.json` and `windows-b6a70f3.json`).
+- [x] 2026-11-29 (Herbert, comparison): **On Linux, selecting text makes it pasteable with a middle-click (PRIMARY),** as in Ptyxis and xterm.
+  - [x] Linux: B28 passes on the Linux laptop (`.investigation/rust/linux-50ba040.json`) and fails on the build before (`linux-b28-old.json`). The test copy keeps a private clipboard, so the desktop's own primary selection (Wayland, through the window toolkit's connection; X11 through arboard) is shown only by the build; a real middle-click in the installed copy (1.0.408, GNOME on Wayland, 2026-11-30) pastes the double-clicked word (`.investigation/design/picks/panels/linux-middle-click.png`).
+- [x] 2026-11-29 (Herbert, comparison): **More copy and paste commands: Paste Escaped Selection, Advanced Paste (edit before pasting), Copy Plain Text, Copy as HTML,** as in iTerm2 and Ptyxis. Copy already copies plain text, as in iTerm2 and Ptyxis, so Copy Plain Text is Copy (its hover text says so).
+  - [x] Mac: B32 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `look-picks27-mac.json` after the look fixes); the build before fails it (`picks-b5-old.json`).
+  - [x] Linux: B32 passes on the Linux laptop (`.investigation/rust/linux-9f83e92.json`; build 903bb1f); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: B32 passes on the PC (`.investigation/rust/windows-9f83e92.json`); the build before fails it (`windows-picks27-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **A warning before a multi-line paste, with a chance to edit it,** as in MobaXterm.
+  - [x] Mac: B33 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `look-picks27-mac.json` after the look fixes); the build before fails it (`picks-b5-old.json`).
+  - [x] Linux: B33 passes on the Linux laptop (`.investigation/rust/linux-9f83e92.json`; build 9f83e92); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: B33 passes on the PC (`.investigation/rust/windows-9f83e92.json`); the build before fails it (`windows-picks27-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Undo Close Tab,** as in iTerm2 and Ptyxis.
+  - [x] Mac: T17 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `picks27-39-mac-83b20ae.json` at 83b20ae); the build before fails it (`picks-b1-old.json`).
+  - [x] Linux: T17 passes on the Linux laptop (`.investigation/rust/linux-bb8e9e6.json`, `.investigation/rust/linux-9f83e92.json`); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: T17 passes on the PC (`.investigation/rust/windows-bb8e9e6.json`, `.investigation/rust/windows-9f83e92.json`); the build before lacks it (`windows-picks27-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Ask before closing while listed programs run, and a "when the shell exits" choice per profile,** as in Terminal.app.
+  - [x] Mac: R17 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `picks27-39-mac-83b20ae.json` at 83b20ae); the build before fails it (`picks-b5-old.json`).
+  - [x] Linux: R17 passes on the Linux laptop (`.investigation/rust/linux-bb8e9e6.json`, `.investigation/rust/linux-9f83e92.json`); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: R17 passes on the PC (`.investigation/rust/windows-bb8e9e6.json`, `.investigation/rust/windows-9f83e92.json`); the build before lacks it (`windows-picks27-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Pin a tab,** as in Ptyxis.
+  - [x] Mac: T18 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `look-picks27-mac.json` after the look fixes); the build before fails it (`picks-b5-old.json`).
+  - [x] Linux: T18 passes on the Linux laptop (`.investigation/rust/linux-bb8e9e6.json`, `.investigation/rust/linux-9f83e92.json`); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: T18 passes on the PC (`.investigation/rust/windows-bb8e9e6.json`, `.investigation/rust/windows-9f83e92.json`); the build before fails it (`windows-picks27-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Move a tab to a new window,** as in Ptyxis and MobaXterm.
+  - [x] Mac: T19 works (`.investigation/rust/mac-full-e414180.json`); the build before has no such command (`.investigation/rust/picks-new-mac-old.json`).
+  - [x] Linux: T19 works on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+  - [x] Windows: T19 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+- [x] 2026-11-29 (Herbert, comparison): **Zoom kept per tab on Linux,** not per profile, as in Ptyxis.
+  - [x] Linux: B30 passes on the Linux laptop (`.investigation/rust/linux-bb8e9e6.json`, `.investigation/rust/linux-9f83e92.json`); the build before fails it (`linux-picks27-old.json`). The Mac and Windows keep the zoom in the profile, as before.
+- [x] 2026-11-29 (Herbert, comparison): **Print, a read-only mode and a terminal inspector,** as in Terminal.app, iTerm2 and Ptyxis.
+  - [x] Mac: B36, B37 and B38 work (`.investigation/rust/mac-full-e414180.json`); the build before has none of them (`.investigation/rust/picks-new-mac-old.json`). B36 prints to a file through the same NSPrintOperation, without the panel; once by hand (2026-11-30), the installed copy (1.0.408) opens it as a sheet with the page's preview, and Cancel closes it (`.investigation/design/picks/panels/mac-print-panel.png`).
+  - [x] Linux: B36, B37 and B38 work on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there. B36 writes the PDF itself, without the print portal; once by hand (2026-11-30), the installed Flatpak (1.0.408) opens GNOME's panel with Print to File and the printer, and Cancel closes it (`.investigation/design/picks/panels/linux-print-panel.png`).
+  - [x] Windows: B36, B37 and B38 work on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there. B36 prints through Microsoft Print to PDF, without the panel; once by hand (2026-11-30), the installed copy (1.0.408) opens Windows' panel, without a preview (it says the app doesn't offer one), and Esc closes it (`.investigation/design/picks/panels/windows-print-panel.png`).
+- [x] 2026-11-29 (Herbert, comparison): **Secure Keyboard Entry,** as in Terminal.app and iTerm2.
+  - [x] Mac: B29 passes, after a relaunch too (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `picks27-39-mac-83b20ae.json` at 83b20ae); the build before fails it (`picks-b1-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Rectangular selection with ⌥/Ctrl+drag,** as in Ptyxis and MobaXterm.
+  - [x] Mac: B31 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `picks27-39-mac-83b20ae.json` at 83b20ae); the build before fails it (`picks-b5-old.json`).
+  - [x] Linux: B31 passes on the Linux laptop (`.investigation/rust/linux-9f83e92.json`); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: B31 passes on the PC (`.investigation/rust/windows-9f83e92.json`); the build before fails it (`windows-picks27-old.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Clickable links: ⌘/Ctrl+click opens URLs and file paths, the target shows on hover, OSC 8 links work,** as in iTerm2, Terminal.app, Ptyxis, Hyper and MobaXterm. Paths open with the system's app for that file, as in iTerm2 and Terminal.app.
+  - [x] Mac: B34 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `look-picks27-mac.json` after the look fixes); the build before fails it (`pick37-old.json`).
+  - [x] Linux: B34 passes on the Linux laptop (`.investigation/rust/linux-9f83e92.json`); the build before fails it (`linux-picks27-old.json`).
+  - [x] Windows: B34 passes on the PC (`.investigation/rust/windows-9f83e92.json`).
+- [x] 2026-11-29 (Herbert, comparison): **Session restore keeps scrollback and each session's shell history,** as in Terminal.app.
+  - [x] Mac: T20 works (`.investigation/rust/mac-full-e414180.json`); the build before can't run it (`.investigation/rust/picks-new-mac-old.json`: no keep-session). T20 uses bash; zsh by unit test.
+  - [x] Linux: T20 works on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there. With bash.
+  - [x] Windows: T20 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there. With PowerShell.
+- [x] 2026-11-29 (Herbert, comparison): **Marks and jumping between prompts (⌘↑/⌘↓, Select Last Command, Clear to Previous Mark),** as in Terminal.app and iTerm2. Marks come from Return, as in Terminal.app, so they work over SSH and in Command Prompt.
+  - [x] Mac: B35 pass (`.investigation/rust/picks27-39-mac.json`, build 903bb1f, and `look-picks27-mac.json` after the look fixes); the build before fails it (`pick39-old.json`: it can't run there).
+  - [x] Linux: B35 passes on the Linux laptop (`.investigation/rust/linux-9f83e92.json`, `linux-83b20ae.json`); the build before can't run it (`linux-picks27-old.json`).
+  - [x] Windows: B35 passes on the PC (`.investigation/rust/windows-9f83e92.json`).
+- [x] 2026-11-29 (Herbert, comparison): **A tab overview grid, on Ctrl+Shift+O on Linux,** as in Ptyxis (Ctrl+Shift+O splits now).
+  - [x] Mac: T21 works (`.investigation/rust/mac-full-e414180.json`); the build before has none (`.investigation/rust/picks-new-mac-old.json`). The keys are ⇧⌘O on the Mac and Ctrl+Shift+O elsewhere.
+  - [x] Linux: T21 works on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+  - [x] Windows: T21 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+- [x] 2026-11-29 (Herbert, comparison): **After ssh, the explorer follows the folder you `cd` into on the host,** as MobaXterm's browser can (it opens at the remote home now).
+  - [x] Mac: S11 works (`.investigation/rust/mac-full-e414180.json`); the build before fails it (`.investigation/rust/pick41-old.json`). Linux hosts; it follows when you switch to the explorer.
+  - [x] Linux: S11 works on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+  - [x] Windows: S11 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+- [x] 2026-11-29 (Herbert, comparison): **Shortcuts you can change,** as in Hyper and Ptyxis.
+  - [x] Mac: R18 works (`.investigation/rust/mac-full-e414180.json`); the build before fails it (`.investigation/rust/pick42-43-mac-old.json`). ⌘Q and ⌘H can't be changed.
+  - [x] Linux: R18 works on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before fails it (`.investigation/rust/linux-pick42-43-old.json`).
+  - [x] Windows: R18 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+- [x] 2026-11-30: **The comparison picks are installed on all three** as 1.0.408 (5c615cd), each after a check that no copy was running.
+  - [x] Mac: /Applications; the copy it replaces is in the Trash.
+  - [x] Linux: the Flatpak, for Herbert's account.
+  - [x] Windows: Program Files, the same file as the build (hash), and the portable copy on the Desktop.
+- [x] 2026-11-29 (Herbert, comparison): **Record and replay macros,** beyond text snippets, as in MobaXterm.
+  - [x] Mac: B40 works (`.investigation/rust/mac-full-e414180.json`); the build before fails it (`.investigation/rust/pick42-43-mac-old.json`).
+  - [x] Linux: B40 works on the Linux laptop (`.investigation/rust/linux-7eaeb1e.json`, build 7eaeb1e); the build before fails it (`.investigation/rust/linux-pick42-43-old.json`).
+  - [x] Windows: B40 works on the PC (`.investigation/rust/windows-7eaeb1e.json`, build 7eaeb1e); the build before wasn't run there.
+- [x] 2026-11-30 (Herbert): **The 20 feature tests the Mac run leaves unverified are done with Master Control,** not left to a person ("do the 20 tests with master control, that's what it's for you shouldn't need a person"): W2, W17, P5, B14, R12, X3, X6, G4, A4, L1–L4, Y1 (three), Y2, Y3, Y5, Z5. Windows on the test desktop are read through Master Control's agent (`parity/tests/mac_ax.py`), pixels by `png.py`. Found: upright italics and wide characters drawn too high (B14, in `bugs.md`) and new output not announced (Y1, the 2026-11-28 entry).
+  - [x] Mac: all 20 ran on ht-e1 (b67363e) and their pictures were looked at; 18 work. B14 works for colors and styles and mouse reports and is broken for italics and wide characters; Y1's second part is broken. `.investigation/rust/mac-20.json` (X3, X6, G4, L1–L4, Y2, Y3, Y5, Z5), `mac-20b.json` (A4), `mac-20d.json` (the rest), pictures in `pictures-20/`. R12 checks System against the mode this Mac is in; the Mac's own mode isn't switched.
+- [ ] 2026-11-30 (Herbert): **Herb's Terminal is public on GitHub,** with how to install it, what to know first, and a small picture of the Mac's main window in the README; and it's on the profile page.
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows

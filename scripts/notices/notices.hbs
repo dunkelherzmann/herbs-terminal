@@ -1,0 +1,11 @@
+Herb's Terminal is built with the open-source libraries below. Each is listed with the license it is used under,
+followed by that license's text.
+{{#each licenses}}
+-------------------------------------------------------------------------------
+
+{{{name}}}
+
+Used by: {{#each used_by}}{{crate.name}} {{crate.version}}{{#unless @last}}, {{/unless}}{{/each}}
+
+{{{text}}}
+{{/each}}

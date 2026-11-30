@@ -1,0 +1,53 @@
+# Herb's Terminal for Linux as a Flatpak. Build it on Linux with linux/scripts/flatpak.sh [--install].
+# The crates come from linux/vendor (made by that script with `cargo vendor`), so the build needs no network.
+id: org.herbsterminal.app
+runtime: org.gnome.Platform
+runtime-version: '49'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: herbs-terminal
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  # The host's devices, so terminals are made in the host's /dev/pts: programs on the host can then name their
+  # terminal (`tty`, GPG_TTY), which a sandbox-only /dev/pts doesn't allow.
+  - --device=all
+  # A terminal and file manager for administrators: shells, ssh, sudo and sftp-server run on the host
+  # (flatpak-spawn --host), and the explorer reaches every folder there.
+  - --talk-name=org.freedesktop.Flatpak
+  # Screen readers and other assistive technology read the window through the accessibility bus.
+  - --talk-name=org.a11y.Bus
+  - --filesystem=host
+  - --filesystem=host-os:ro
+  - --filesystem=host-etc:ro
+  # The shared-connection sockets, the password helper and the shell helpers live in /tmp/herbs-<uid>, shared with
+  # the host's ssh and shells.
+  - --filesystem=/tmp
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/herbs-terminal/cargo-home
+modules:
+  - name: herbs-terminal
+    buildsystem: simple
+    build-commands:
+      - cargo --offline build --release -p herbs-terminal --config 'source.crates-io.replace-with="vendored"' --config
+        'source.vendored.directory="linux/vendor"'
+      - install -Dm755 target/release/herbs-terminal /app/bin/herbs-terminal
+      - install -Dm644 linux/data/org.herbsterminal.app.desktop /app/share/applications/org.herbsterminal.app.desktop
+      - install -Dm644 linux/data/org.herbsterminal.app.metainfo.xml /app/share/metainfo/org.herbsterminal.app.metainfo.xml
+      - install -Dm644 app/assets/icon-256.png /app/share/icons/hicolor/256x256/apps/org.herbsterminal.app.png
+    sources:
+      # The whole repository with the vendored crates, without build output and local state.
+      - type: dir
+        path: ..
+        skip:
+          - target
+          - dist
+          - .git
+          - .investigation
+          - linux/build
+          - linux/.flatpak-builder

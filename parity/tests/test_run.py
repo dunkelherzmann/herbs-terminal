@@ -1,0 +1,91 @@
+"""Checks of the runner itself, with a stand-in app and observer: python3 parity/tests/test_run.py"""
+import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import run, suite
+
+
+class Process:
+    def __init__(self, pid):
+        self.pid, self.exit = pid, None
+
+
+class FakeApp:
+    """Starts a new process each time; `crash_on_quit` makes the next quit end with a crash code."""
+    platform = "rust"
+
+    def __init__(self):
+        self.bridge, self.process, self.next_pid, self.crash_on_quit = None, None, 100, False
+
+    def start(self, fresh=True):
+        self.next_pid += 1
+        self.process = Process(self.next_pid)
+
+    def stop(self):
+        if self.process and self.process.exit is None:
+            self.process.exit = 0xC0000005 if self.crash_on_quit else 0
+            self.crash_on_quit = False
+
+    def alive(self):
+        return bool(self.process and self.process.exit is None)
+
+    def data_folder(self):
+        return "/nonexistent"
+
+
+class FakeWatcher:
+    """Judges a watched process's end the way master-control's observer does: any exit before `end` is a problem
+    unless `expect_exit`, and a crash code always is."""
+
+    def __init__(self, app):
+        self.app, self.test = app, None
+
+    def arm(self):
+        pass
+
+    def begin(self, name, pid):
+        self.test = {"name": name, "process": self.app.process}
+
+    def end(self, failed=False, expect_exit=False):
+        test, self.test = self.test, None
+        code, problems = test["process"].exit, []
+        if code is not None and (code & 0x80000000 or not expect_exit):
+            problems.append({"kind": "crashed" if code & 0x80000000 else "the app ended before the test did"})
+        return {"test": test["name"], "problems": problems, "notes": []}
+
+
+class RelaunchWatched(unittest.TestCase):
+    def setUp(self):
+        self.app = FakeApp()
+        self.watcher = FakeWatcher(self.app)
+
+    def test_a_planned_relaunch_is_not_an_early_end(self):
+        status, detail, seen = run.run_one(self.app, lambda c: c.relaunch(), self.watcher, "L7 test")
+        self.assertEqual((status, detail), ("works", ""))
+        self.assertEqual(seen["problems"], [])
+
+    def test_the_copy_opened_again_is_watched(self):
+        pids = []
+        def body(c):
+            c.relaunch()
+            pids.append(self.watcher.test and self.watcher.test["process"].pid)
+        run.run_one(self.app, body, self.watcher, "Z1 test")
+        self.assertEqual(pids, [self.app.process.pid])
+
+    def test_a_crash_while_quitting_for_the_relaunch_still_counts(self):
+        def body(c):
+            self.app.crash_on_quit = True
+            c.relaunch()
+        status, detail, seen = run.run_one(self.app, body, self.watcher, "Z2 test")
+        self.assertEqual((status, detail), ("broken", "observer: crashed"))
+
+    def test_an_early_end_of_the_copy_opened_again_still_counts(self):
+        def body(c):
+            c.relaunch()
+            self.app.process.exit = 0
+        status, _, seen = run.run_one(self.app, body, self.watcher, "Z2 test")
+        self.assertEqual(status, "broken")
+        self.assertEqual([p["kind"] for p in seen["problems"]], ["the app ended before the test did"])
+
+
+if __name__ == "__main__":
+    unittest.main()

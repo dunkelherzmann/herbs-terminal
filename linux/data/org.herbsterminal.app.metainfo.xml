@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.herbsterminal.app</id>
+  <name>Herb's Terminal</name>
+  <summary>A terminal for administrators</summary>
+  <developer id="io.github.dunkelherzmann">
+    <name>dunkelherzmann</name>
+  </developer>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <url type="homepage">https://github.com/dunkelherzmann/herbs-terminal</url>
+  <description>
+    <p>Each tab pairs a shell with a file explorer. When the shell connects to another machine over SSH, the explorer
+    follows it to the same host and account: shell, files, transfers, text editing and permissions in one tab.</p>
+    <ul>
+      <li>A file explorer that follows the tab's SSH connection, with a text editor</li>
+      <li>MultiExec, which types into several terminals at once</li>
+      <li>Saved logins, encrypted behind an Administrator Password</li>
+      <li>Administrator mode, for working on files as root</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">org.herbsterminal.app.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>herbs-terminal</binary>
+  </provides>
+</component>
