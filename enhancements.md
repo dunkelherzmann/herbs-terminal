@@ -215,3 +215,7 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [x] Mac: github.com/dunkelherzmann/herbs-terminal (2026-11-30), the profile page (dunkelherzmann #2), and 1.1.0 installed.
   - [x] Linux: 1.1.0 installed as the Flatpak.
   - [x] Windows: 1.1.0 installed in Program Files.
+- [ ] 2026-11-30 (Herbert): **Ready-made downloads: 1.1 as a GitHub release,** every system's files with checksums and the one-line Windows installer.
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows

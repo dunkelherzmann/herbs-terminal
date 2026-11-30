@@ -1,69 +1,145 @@
 # Installs Herb's Terminal on Windows 10 or 11 (64-bit) for every account, without the "Windows protected your PC"
-# (SmartScreen) warning. The installer isn't code-signed, and this script is how to install it cleanly anyway.
+# (SmartScreen) warning. The app isn't code-signed, and this script is how to install it cleanly anyway.
 #
-# How to use it: unzip Herbs-Terminal-<version>-Windows.zip, then right-click install-windows.ps1 and choose
-# "Run with PowerShell". Or, in PowerShell:
-#     powershell -ExecutionPolicy Bypass -File install-windows.ps1 [-Installer PATH] [-DesktopShortcut]
-# Without -Installer it uses the Herbs-Terminal-*-Windows-Setup.exe next to it.
+# Easiest: open PowerShell as administrator (right-click Start > Terminal (Admin)) and paste
+#     irm https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-windows.ps1 | iex
+# From a saved copy, or from the unzipped Herbs-Terminal-<version>-Windows.zip (a downloaded .ps1 needs the bypass):
+#     powershell -ExecutionPolicy Bypass -File install-windows.ps1 [-Installer PATH] [-DesktopShortcut] [-SkipChecksum]
+# It installs the Setup.exe given, the one next to it, or the latest release's, once it matches that release's
+# SHA256SUMS.txt (-SkipChecksum is for a build of your own).
 #
 # NOTE: administrator rights. It installs into Program Files for every account, which needs them; if it isn't
 # running as administrator it asks Windows for them (the UAC prompt) and starts again.
 #
 # NOTE: why SmartScreen stays quiet. SmartScreen only checks files that carry the "downloaded from the internet" mark
-# a browser adds to what it saves. This script removes that mark from the installer and runs it silently; the
-# installed program carries no mark either, so it opens without a warning. Nothing in Windows' security settings is
-# changed: no Defender exclusion, and SmartScreen stays on for everything else. Only run it on a zip you trust.
+# a browser adds to what it saves. This script fetches the installer itself, or removes that mark from the one you
+# give it; the installed program carries no mark either. Nothing in Windows' security settings is changed: no Defender
+# exclusion, and SmartScreen stays on for everything else.
 #
 # NOTE: Smart App Control (Windows 11, Settings > Privacy & security > Windows Security > App & browser control) is
 # the one thing it can't get past: when it's On, Windows blocks every program that isn't signed, however it got
 # there. The script stops and says so rather than turning it off.
 #
-# Without this script: double-click the Setup.exe; when SmartScreen says "Windows protected your PC", click
-# More info > Run anyway.
+# Safety: what runs as administrator is put in a folder only administrators can write to and checked there right
+# before it runs. A copy of Herb's Terminal that's open is never closed: the script stops and says so, since its
+# tabs may be at work.
 #
 # Settings, saved logins and the saved session (in %APPDATA%\HerbsTerminal) are kept when updating or uninstalling.
 #
 # Plain ASCII on purpose: Windows PowerShell 5.1 misreads other characters in a file without a byte order mark.
 
-param(
-    [string]$Installer = '',
-    [switch]$DesktopShortcut
-)
-$ErrorActionPreference = 'Stop'
+function Install-HerbsTerminal {
+    param([string]$Installer = '', [switch]$DesktopShortcut, [switch]$SkipChecksum)
+    $ErrorActionPreference = 'Stop'
+    $repo = 'dunkelherzmann/herbs-terminal'
+    $self = "https://github.com/$repo/releases/latest/download/install-windows.ps1"
+    # Windows PowerShell 5.1 on older Windows 10 offers only TLS 1.0 by default, which GitHub refuses.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-if (-not $Installer) {
-    $found = Get-ChildItem -Path $PSScriptRoot -Filter 'Herbs-Terminal-*-Windows-Setup.exe' | Sort-Object LastWriteTime | Select-Object -Last 1
-    if (-not $found) { throw "No Herbs-Terminal-*-Windows-Setup.exe next to this script. Unzip the whole zip first, or pass -Installer." }
-    $Installer = $found.FullName
-}
-$Installer = (Resolve-Path $Installer).Path
+    if (-not $Installer -and $PSScriptRoot) {
+        $found = Get-ChildItem -Path $PSScriptRoot -Filter 'Herbs-Terminal-*-Windows-Setup.exe' | Sort-Object LastWriteTime | Select-Object -Last 1
+        if ($found) { $Installer = $found.FullName }
+    }
+    if ($Installer) { $Installer = (Resolve-Path -LiteralPath $Installer).Path }
 
-# 1. Administrator rights: ask for them and start again elevated.
-$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
-    [Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $admin) {
-    Write-Host 'Administrator rights are needed to install for all accounts; Windows will ask for them.'
-    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Installer', "`"$Installer`"")
-    if ($DesktopShortcut) { $arguments += '-DesktopShortcut' }
-    $process = Start-Process powershell -Verb RunAs -ArgumentList $arguments -Wait -PassThru
-    exit $process.ExitCode
+    # 1. Administrator rights: ask for them and start again elevated.
+    $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $admin) {
+        Write-Host 'Administrator rights are needed to install for all accounts; Windows will ask for them.'
+        $pass = @()
+        if ($DesktopShortcut) { $pass += '-DesktopShortcut' }
+        if ($SkipChecksum) { $pass += '-SkipChecksum' }
+        if ($PSCommandPath) {
+            # -File takes double-quoted arguments (a Windows path can't hold a double quote).
+            if ($Installer) { $pass += "-Installer `"$Installer`"" }
+            $argList = "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSCommandPath`" $($pass -join ' ')"
+        } else {
+            # Run with irm | iex: the elevated window fetches the script again.
+            $argList = "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '$self'))) $($pass -join ' ')`""
+        }
+        try {
+            Start-Process powershell.exe -Verb RunAs -ArgumentList $argList
+        } catch {
+            throw 'Administrator rights were refused, so nothing was installed. Run it again and click Yes.'
+        }
+        return
+    }
+
+    # 2. What stops it: Smart App Control, which blocks unsigned programs, and a copy that's open.
+    $sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+    if ($sac -eq 1) {
+        throw ("Smart App Control is On, and it blocks every program that isn't signed, this one included. Nothing was " +
+               "installed. Turning it off (Windows Security > App & browser control > Smart App Control) is your call: " +
+               "Windows can't turn it back on without a reset.")
+    }
+    $program = Join-Path $env:ProgramFiles "Herb's Terminal\HerbsTerminal.exe"
+    if (Get-Process HerbsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program }) {
+        throw "Herb's Terminal is open. Quit it (its tabs may be at work), then run this again; nothing was changed."
+    }
+
+    # 3. A folder only administrators (and the system) can write to, so nothing running as you can swap the installer
+    # between its check and its start.
+    $work = Join-Path $env:ProgramData ('HerbsTerminal-install-' + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $work | Out-Null
+    try {
+        & icacls.exe $work /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Couldn't restrict $work to administrators." }
+        $progress = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'  # the progress bar slows 5.1 down a lot
+
+        # 4. The installer, given or downloaded, checked against its release's SHA256SUMS.txt.
+        $release = $null
+        if (-not ($Installer -and $SkipChecksum)) {
+            $api = "https://api.github.com/repos/$repo/releases/latest"
+            if ($Installer) {
+                if ((Split-Path $Installer -Leaf) -notmatch '^Herbs-Terminal-(\d+(\.\d+){1,3})-Windows-Setup\.exe$') {
+                    throw "Can't tell which release $Installer is from; pass -SkipChecksum for a build of your own."
+                }
+                $api = "https://api.github.com/repos/$repo/releases/tags/v$($Matches[1])"
+            }
+            $release = Invoke-RestMethod $api -Headers @{ 'User-Agent' = 'install-windows.ps1' }
+        }
+        if ($Installer) {
+            $name = Split-Path $Installer -Leaf
+            $setup = Join-Path $work $name
+            Copy-Item -LiteralPath $Installer -Destination $setup
+        } else {
+            $asset = $release.assets | Where-Object { $_.name -like 'Herbs-Terminal-*-Windows-Setup.exe' } | Select-Object -First 1
+            if (-not $asset) { throw "Release $($release.tag_name) has no Windows installer." }
+            $name = $asset.name
+            $setup = Join-Path $work $name
+            Write-Host "Downloading $name ($($release.tag_name))"
+            Invoke-WebRequest $asset.browser_download_url -OutFile $setup -UseBasicParsing
+        }
+        if ($release) {
+            $sums = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
+            if (-not $sums) { throw "Release $($release.tag_name) has no SHA256SUMS.txt, so nothing can be checked; nothing was installed." }
+            $text = (Invoke-WebRequest $sums.browser_download_url -UseBasicParsing).Content
+            if ($text -is [byte[]]) { $text = [Text.Encoding]::ASCII.GetString($text) }
+            $line = $text -split "`n" | Where-Object { $_ -match ('\s\*?' + [regex]::Escape($name) + '\s*$') } | Select-Object -Last 1
+            if (-not $line) { throw "SHA256SUMS.txt of $($release.tag_name) has no line for $name; nothing was installed." }
+            $want = ($line -split '\s+')[0].ToLower()
+            $got = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLower()
+            if ($want -ne $got) { throw "$name doesn't match SHA256SUMS.txt of $($release.tag_name) ($got, expected $want); nothing was installed." }
+            Write-Host "Checksum matches SHA256SUMS.txt of $($release.tag_name)."
+        } else {
+            Write-Warning 'Not checked against a release (-SkipChecksum).'
+        }
+        $ProgressPreference = $progress
+
+        # 5. Without the download mark SmartScreen has nothing to check; install silently for every account.
+        Unblock-File -LiteralPath $setup
+        $tasks = if ($DesktopShortcut) { '/TASKS=desktopicon' } else { '/TASKS=' }
+        Write-Host "Installing $name..."
+        $run = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCLOSEAPPLICATIONS', $tasks -Wait -PassThru
+        if ($run.ExitCode -ne 0) { throw "The installer stopped with code $($run.ExitCode)." }
+        if (-not (Test-Path -LiteralPath $program)) { throw "The installer finished, but $program isn't there." }
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "Installed: $program"
+    Write-Host "Open it from the Start menu (Herb's Terminal). Uninstall it in Settings > Apps > Installed apps."
 }
 
-# 2. Smart App Control blocks unsigned programs whatever is done here: say so and stop.
-$sac = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue
-if ($sac -and $sac.VerifiedAndReputablePolicyState -eq 1) {
-    throw "Smart App Control is On, and it blocks every program that isn't signed. Herb's Terminal can't run while it's On (Settings > Privacy & security > Windows Security > App & browser control > Smart App Control)."
-}
-
-# 3. Remove the download mark (SmartScreen's trigger) and install silently.
-Unblock-File -Path $Installer
-$tasks = if ($DesktopShortcut) { '/TASKS=desktopicon' } else { '/TASKS=' }
-Write-Host "Installing $(Split-Path $Installer -Leaf)..."
-$setup = Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', $tasks -Wait -PassThru
-if ($setup.ExitCode -ne 0) {
-    throw "The installer stopped with code $($setup.ExitCode). If Herb's Terminal is open, quit it and try again."
-}
-$program = Join-Path $env:ProgramFiles "Herb's Terminal\HerbsTerminal.exe"
-if (-not (Test-Path $program)) { throw "The installer finished, but $program isn't there." }
-Write-Host "Installed: $program"
-Write-Host "Open it from the Start menu (Herb's Terminal). Uninstall it in Settings > Apps > Installed apps."
+Install-HerbsTerminal @args
