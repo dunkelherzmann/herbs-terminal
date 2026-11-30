@@ -563,6 +563,11 @@ def _(c):
     before = len(c.state()["toplevels"])
     c.command("settings", settle=1.5)
     c.until(lambda s: len(s["toplevels"]) > before, "expected the Settings window to open")
+    # The version About shows: the repository's, or exactly the one a release run asks for.
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    wanted, shown = os.environ.get("HT_EXPECT_VERSION", ""), c.state().get("version", "")
+    base = open(os.path.join(repo, "VERSION"), encoding="utf-8").read().strip()
+    c.expect(shown == wanted if wanted else shown.startswith(base + "."), f"About says version {shown!r}, expected {wanted or base + '.x'}")
 
 def window_rect(nodes):
     windows = [n for n in nodes if n["role"] == "AXWindow" and n.get("rect")]

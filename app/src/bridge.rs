@@ -1099,6 +1099,7 @@ fn state(app: &mut HerbsApp) -> Value {
     }
     json!({
         "platform": "rust",
+        "version": crate::version::version(),
         "reduceMotion": crate::motion::reduce(),
         "windows": windows,
         "dialogs": dialogs,

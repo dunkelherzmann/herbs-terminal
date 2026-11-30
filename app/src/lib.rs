@@ -28,6 +28,7 @@ pub mod tab;
 pub mod term;
 pub mod termview;
 pub mod theme;
+pub mod version;
 pub mod titlebar;
 pub mod widgets;
 pub mod window;

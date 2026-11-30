@@ -34,7 +34,7 @@ modules:
   - name: herbs-terminal
     buildsystem: simple
     build-commands:
-      - cargo --offline build --release -p herbs-terminal --config 'source.crates-io.replace-with="vendored"' --config
+      - HT_VERSION="$(cat linux/build-version)" cargo --offline build --release -p herbs-terminal --config 'source.crates-io.replace-with="vendored"' --config
         'source.vendored.directory="linux/vendor"'
       - install -Dm755 target/release/herbs-terminal /app/bin/herbs-terminal
       - install -Dm644 linux/data/org.herbsterminal.app.desktop /app/share/applications/org.herbsterminal.app.desktop

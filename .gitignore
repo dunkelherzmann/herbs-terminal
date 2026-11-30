@@ -13,3 +13,6 @@ scripts/hosts.env
 
 # The agents' worktrees and settings.
 .claude/
+
+# Written by linux/scripts/flatpak.sh for its build.
+linux/build-version

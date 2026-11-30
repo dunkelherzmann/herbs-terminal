@@ -8,6 +8,8 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [ "$(uname -s)" = Linux ] || { echo "Build the Linux version on a Linux machine." >&2; exit 1; }
 VERSION="$(sh "$ROOT/scripts/version.sh")"
+# What About shows (app/build.rs).
+export HT_VERSION="$VERSION"
 ARCH="$(uname -m)"
 OUT="$ROOT/dist/herbs-terminal-$VERSION-linux-$ARCH"
 (cd "$ROOT" && cargo build --release --locked -p herbs-terminal)
