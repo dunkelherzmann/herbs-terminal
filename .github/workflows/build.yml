@@ -23,9 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
-      # lavapipe: the window tests draw through Vulkan, and the runner has no graphics card.
+      # lavapipe: the window tests draw through Vulkan, and the runner has no graphics card. The fonts are a desktop's.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libxkbcommon-dev libwayland-dev openssh-client zsh
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libxkbcommon-dev libwayland-dev openssh-client openssh-sftp-server zsh fonts-ubuntu fonts-noto-cjk
+      # The tests run Windows' own SFTP server, which the runner doesn't come with.
+      - if: runner.os == 'Windows'
+        run: Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
       - run: cargo build --locked -p herbs-terminal
       - run: cargo clippy --locked --workspace --all-targets
       - run: cargo test --locked --workspace --no-fail-fast
