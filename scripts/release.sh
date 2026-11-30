@@ -42,11 +42,11 @@ for file in "Herbs-Terminal-$VERSION-Windows-Setup.exe" "Herbs-Terminal-$VERSION
 done
 mc-exec "$WINDOWS" --get "$WHOME/$CLONE/dist/HerbsTerminal.exe" "$OUT/Herbs-Terminal-$VERSION-Windows-portable.exe"
 # version-check: each built program has to say this version, as its About does (app/src/version.rs).
-says() { grep -a -q -F "app-version:$VERSION" "$1" || { echo "$1 doesn't say it's $VERSION" >&2; exit 1; }; }
+says() { grep -a -q -F "app-version:$VERSION;" "$1" || { echo "$1 doesn't say it's $VERSION" >&2; exit 1; }; }
 says "dist/Herb's Terminal.app/Contents/MacOS/herbs-terminal"
 says "$OUT/herbs-terminal-$VERSION-linux-x86_64"
 says "$OUT/Herbs-Terminal-$VERSION-Windows-portable.exe"
-mc-exec "$LINUX" "grep -a -q -F app-version:$VERSION ~/$CLONE/linux/build/app/files/bin/herbs-terminal" || { echo "the Flatpak's program doesn't say it's $VERSION" >&2; exit 1; }
+mc-exec "$LINUX" "grep -a -q -F 'app-version:$VERSION;' ~/$CLONE/linux/build/app/files/bin/herbs-terminal" || { echo "the Flatpak's program doesn't say it's $VERSION" >&2; exit 1; }
 cp windows/install-windows.ps1 "$OUT/"
 (cd "$OUT" && shasum -a 256 * >SHA256SUMS.txt)
 git tag -f -a "v$VERSION" -m "Herb's Terminal $VERSION" "$COMMIT"

@@ -44,3 +44,11 @@ fn about_shows_the_version_this_was_built_as() {
         common::picture(&mut h, if dark { "about.png" } else { "light-about.png" });
     }
 }
+
+/// What `scripts/release.sh` looks for in the built files. Its end keeps 1.1.4 from being found in 1.1.40.
+#[test]
+fn the_built_program_carries_the_version_with_an_end() {
+    let said = format!("app-version:{};", herbs_terminal::version::version());
+    let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+    assert!(program.windows(said.len()).any(|bytes| bytes == said.as_bytes()), "the built program doesn't carry {said}");
+}

@@ -139,3 +139,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac: the installed program is built as 1.1.9; the About unit test fails with the old number (0.1.0) and passes with the build's.
   - [x] Linux: W16 reads 1.1.9 from the portable build and fails when told to expect 0.1.0; the installed Flatpak is built as 1.1.9.
   - [x] Windows: W16 reads 1.1.9 from the portable build, which is the installed file, and fails when told to expect 0.1.0.
+- [x] 2026-11-30 (Mac, Linux, Windows, found in testing): **The release check took a longer version for the right one.** It looked for `app-version:1.1.4` in the built files, and a program saying 1.1.40 has that too. The text in the program now ends with `;`, the check looks for it with the end, and a test looks for it in the built program.
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows
