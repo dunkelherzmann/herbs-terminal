@@ -136,7 +136,7 @@ pub fn default_shortcut(command: &Command) -> Option<KeyboardShortcut> {
             ExportSession => k(c, Key::S),
             ExportSelectedText => k(cs, Key::S),
             TakeScreenshot => k(Modifiers { alt: true, ..cs }, Key::S),
-            TakeScreenshotOfScreen => k(Modifiers { ctrl: true, ..ca }, Key::S),
+            TakeScreenshotOfScreen => k(ca, Key::S),
             SplitVertically => k(c, Key::D),
             SplitHorizontally => k(cs, Key::D),
             ClosePane => k(ca, Key::W),
@@ -798,7 +798,7 @@ mod tests {
         // ⇧⌘S exports the selected text, as in Terminal.app; the picture moves to ⌥⇧⌘S.
         assert_eq!(shortcut_text(&Command::ExportSelectedText), "⇧⌘S");
         assert_eq!(shortcut_text(&Command::TakeScreenshot), "⌥⇧⌘S");
-        assert_eq!(shortcut_text(&Command::TakeScreenshotOfScreen), "⌃⌥⌘S");
+        assert_eq!(shortcut_text(&Command::TakeScreenshotOfScreen), "⌥⌘S");
         assert_eq!(shortcut_text(&Command::FindNext), "⌘G");
         assert_eq!(shortcut_text(&Command::FindPrevious), "⇧⌘G");
         assert_eq!(shortcut_text(&Command::UseSelectionForFind), "⌘E");

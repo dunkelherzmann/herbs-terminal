@@ -224,7 +224,7 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [ ] Linux
   - [ ] Windows
 - [ ] 2026-12-04 (Herbert): **The camera button opens a two-entry menu: a screenshot of what's on screen now, or the whole session.** His words: "Clicking the screenshot button opens a 2 entry mini menu asking if the user wants a screenshot of what is currently on screen or a rolling screenshot that captures everything on the terminal like export does on text". Both are menu commands with their own shortcuts.
-  - [x] Mac: W7 works (`.investigation/rust/screenshot-menu-w7.json`): the screen picture is one screen tall, the session picture holds the 150 new lines, and the pressed camera button shows both entries; M1, W22, Y5 and Y1's first and third parts work (`screenshot-menu.json`). Pictures of the menu, light and dark, in `.investigation/rust/pictures-camera-menu/`. ⌃⌥⌘S and ⌥⇧⌘S; Ctrl+Alt+Shift+C and Ctrl+Alt+Shift+S elsewhere.
+  - [x] Mac: W7 works (`.investigation/rust/screenshot-menu-w7.json`): the screen picture is one screen tall, the session picture holds the 150 new lines, and the pressed camera button shows both entries; M1, W22, Y5 and Y1's first and third parts work (`screenshot-menu.json`). Pictures of the menu, light and dark, in `.investigation/rust/pictures-camera-menu/`. ⌥⌘S and ⌥⇧⌘S; Ctrl+Alt+Shift+C and Ctrl+Alt+Shift+S elsewhere.
   - [ ] Linux
   - [ ] Windows
 - [ ] 2026-12-04 (Herbert): **Screenshots go on the clipboard as PNG, not TIFF,** "whichever has the highest quality while needing the least storage". PNG: it's lossless, and for text on flat colors it is smaller than a JPEG of the same quality.
