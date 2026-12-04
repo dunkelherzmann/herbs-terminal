@@ -76,7 +76,8 @@ pub fn run() -> eframe::Result {
             .with_min_inner_size([crate::titlebar::min_window_width(), 200.0])
             .with_transparent(cfg!(target_os = "macos"));
         if cfg!(target_os = "macos") {
-            b = b.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false);
+            // An empty icon keeps the bundle's own Dock icon: without one, eframe puts egui's logo in the Dock.
+            b = b.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false).with_icon(egui::IconData::default());
         } else {
             b = b.with_icon(app::app_icon()).with_decorations(!crate::titlebar::OWN_FRAME);
         }
