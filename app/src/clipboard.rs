@@ -109,8 +109,17 @@ impl Clipboard {
         }
     }
 
+    /// Puts a picture on the clipboard as PNG: lossless, and smaller than JPEG for text on flat colors. Linux and
+    /// Windows get PNG through arboard; on the Mac arboard would hand over TIFF, so the app writes the PNG itself.
     pub fn set_image(&mut self, width: usize, height: usize, rgba: Vec<u8>) {
         match self {
+            #[cfg(target_os = "macos")]
+            Clipboard::System(Some(_)) => {
+                if let Some(png) = png(width, height, &rgba) {
+                    mac::put_png(&mac::general(), &png);
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
             Clipboard::System(Some(c)) => {
                 let _ = c.set_image(arboard::ImageData { width, height, bytes: rgba.into() });
             }
@@ -124,6 +133,9 @@ impl Clipboard {
     /// The size of the picture on the clipboard, in pixels.
     pub fn image_size(&mut self) -> Option<(usize, usize)> {
         match self {
+            #[cfg(target_os = "macos")]
+            Clipboard::System(Some(c)) => mac::png_size(&mac::general()).or_else(|| c.get_image().ok().map(|i| (i.width, i.height))),
+            #[cfg(not(target_os = "macos"))]
             Clipboard::System(Some(c)) => c.get_image().ok().map(|i| (i.width, i.height)),
             Clipboard::System(None) => None,
             Clipboard::Private(p) => p.image.as_ref().map(|(w, h, _)| (*w, *h)),
@@ -174,5 +186,86 @@ impl Clipboard {
             Clipboard::System(None) => false,
             Clipboard::Private(p) => p.image.is_some(),
         }
+    }
+}
+
+/// A picture as PNG bytes; None when the pixels don't make `width` × `height`.
+pub fn png(width: usize, height: usize, rgba: &[u8]) -> Option<Vec<u8>> {
+    let image = image::RgbaImage::from_raw(width as u32, height as u32, rgba.to_vec())?;
+    let mut out = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(out.into_inner())
+}
+
+/// The width and height a PNG file's header gives.
+pub fn png_size(data: &[u8]) -> Option<(usize, usize)> {
+    if data.len() < 24 || &data[..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    let read = |at: usize| u32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]]) as usize;
+    Some((read(16), read(20)))
+}
+
+/// The Mac's pasteboard, written and read as PNG.
+#[cfg(target_os = "macos")]
+pub mod mac {
+    use objc2::rc::Retained;
+    use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG};
+    use objc2_foundation::NSData;
+
+    /// The pasteboard Copy and Paste use.
+    pub fn general() -> Retained<NSPasteboard> {
+        NSPasteboard::generalPasteboard()
+    }
+
+    /// Replaces what's on `board` with one picture, as PNG only.
+    pub fn put_png(board: &NSPasteboard, png: &[u8]) -> bool {
+        let data = NSData::with_bytes(png);
+        board.clearContents();
+        // SAFETY: NSPasteboardTypePNG is AppKit's own constant.
+        board.setData_forType(Some(&data), unsafe { NSPasteboardTypePNG })
+    }
+
+    /// The size of the PNG picture on `board`.
+    pub fn png_size(board: &NSPasteboard) -> Option<(usize, usize)> {
+        // SAFETY: as above.
+        let data = board.dataForType(unsafe { NSPasteboardTypePNG })?;
+        super::png_size(&data.to_vec())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_becomes_a_png_of_its_size() {
+        let rgba: Vec<u8> = (0..30 * 20).flat_map(|i| [(i % 256) as u8, 40, 200, 255]).collect();
+        let bytes = png(30, 20, &rgba).expect("encodes");
+        assert_eq!(png_size(&bytes), Some((30, 20)));
+        let back = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).unwrap().to_rgba8();
+        assert_eq!(back.into_raw(), rgba, "PNG isn't lossless here");
+        assert!(png(30, 21, &rgba).is_none(), "the wrong size made a picture");
+    }
+
+    /// On a pasteboard of its own, never the one Copy and Paste use.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_mac_pasteboard_gets_png_and_no_tiff() {
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF};
+        let board = NSPasteboard::pasteboardWithUniqueName();
+        let rgba = vec![200u8; 8 * 6 * 4];
+        let bytes = png(8, 6, &rgba).unwrap();
+        assert!(mac::put_png(&board, &bytes));
+        // PNG comes first, so apps paste it; the TIFF macOS lists after it is its own translation, made only when
+        // an app asks for TIFF.
+        let types: Vec<String> = board.types().unwrap().iter().map(|t| t.to_string()).collect();
+        assert_eq!(types.first(), Some(&unsafe { NSPasteboardTypePNG }.to_string()), "PNG isn't first in {types:?}");
+        let tiff = unsafe { NSPasteboardTypeTIFF }.to_string();
+        assert!(types.iter().position(|t| *t == tiff).is_none_or(|i| i > 0), "TIFF first in {types:?}");
+        assert_eq!(board.dataForType(unsafe { NSPasteboardTypePNG }).unwrap().to_vec(), bytes, "the PNG isn't the one written");
+        assert_eq!(mac::png_size(&board), Some((8, 6)));
+        // SAFETY: releaseGlobally takes nothing and returns nothing; the board is ours alone.
+        let _: () = unsafe { objc2::msg_send![&*board, releaseGlobally] };
     }
 }

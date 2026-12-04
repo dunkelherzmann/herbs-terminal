@@ -490,7 +490,7 @@ def _(c):
     stamp = re.match(r"Terminal 1 (\d+)\.txt$", name)
     c.expect(stamp and abs(time.time() - int(stamp.group(1))) < 300, f"expected the file named after the tab and the Unix time, saw {name!r}")
 
-@test("W7", "Take Screenshot copies the whole session as one picture")
+@test("W7", "Take Screenshot copies the screen in view or the whole session as one picture")
 def _(c):
     c.probe("take-screenshot")
     c.say("BEFORE")
@@ -506,10 +506,22 @@ def _(c):
     c.run("i=0; while [ $i -lt 150 ]; do echo row $i; i=$((i+1)); done",
           "for /L %i in (1,1,150) do @echo row %i", settle=1.5)
     c.until(lambda s: "row 149" in c.text(s) or "row 150" in c.text(s), "expected 150 lines printed", timeout=8)
-    c.command("take-screenshot", settle=1.5)
-    taller = c.app.clipboard().get("imageSize")
+    c.command("take-screenshot", settle=0.2)
+    # A long session takes a moment to draw (longer in a debug build): wait for the new picture.
+    deadline = time.time() + 10
+    while (taller := c.app.clipboard().get("imageSize")) == size and time.time() < deadline:
+        time.sleep(0.3)
     c.expect(taller and taller[0] == size[0] and taller[1] > size[1] + 1000,
              f"expected a picture as wide and with the 150 new lines, much taller than {size}, saw {taller}")
+    # The visible screen: as wide, and only as tall as the view, however long the session.
+    c.command("take-screenshot-screen", settle=1.5)
+    screen = c.app.clipboard().get("imageSize")
+    c.expect(screen and screen[0] == size[0] and screen[1] < taller[1] - 1000,
+             f"expected a picture of the screen only, much shorter than the session's {taller}, saw {screen}")
+    # Pressed, the camera button opens a menu with both.
+    names = {n.get("name") for n in c.uia(press="toolbar.takeScreenshot") if isinstance(n, dict)}
+    wanted = {"Screenshot of Visible Screen", "Screenshot of Whole Session"}
+    c.expect(wanted <= names, f"the camera button's menu shows {sorted(n for n in names if n and 'Screenshot' in n)}, not both screenshots")
 
 @test("W8", "Show File Explorer / Show Terminal")
 def _(c):

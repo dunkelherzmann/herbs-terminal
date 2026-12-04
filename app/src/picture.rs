@@ -1,5 +1,6 @@
-//! Take Screenshot: the whole session of a terminal, scrollback and screen, drawn as one tall picture in the
-//! pane's font and colors. It's the picture counterpart of Export Session, which saves the same lines as text.
+//! Screenshots of a terminal, drawn in the pane's font and colors: the visible screen as it is in view, or the whole
+//! session, scrollback and screen, as one tall picture. The whole session is the picture counterpart of Export
+//! Session, which saves the same lines as text.
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line};
@@ -16,22 +17,43 @@ pub const MAX_HEIGHT: usize = 32_768;
 /// Draws every line of the session, from the first line of scrollback to the last line with text, at the window's
 /// pixel density. Blank lines above the first text and below the last are left out, as Export Session does.
 pub fn session(ctx: &egui::Context, session: &Session, look: &Look) -> ColorImage {
-    prepare(ctx, session, look).render()
+    prepare(ctx, session, look, Span::Session).render()
+}
+
+/// Draws the lines in view, as the pane shows them, at the window's pixel density.
+pub fn screen(ctx: &egui::Context, session: &Session, look: &Look) -> ColorImage {
+    prepare(ctx, session, look, Span::Screen).render()
+}
+
+/// What a screenshot holds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Span {
+    /// The lines in view now, scrolled back or not, blank ones included.
+    Screen,
+    /// Every line, from the first line of scrollback to the last line with text.
+    Session,
 }
 
 /// The picture laid out, ready to be drawn on any thread: the text is laid out here, on the window's thread (it
 /// needs the window's fonts), and [`Prepared::render`] does the pixel work, which takes a moment for a long session.
-pub fn prepare(ctx: &egui::Context, session: &Session, look: &Look) -> Prepared {
+pub fn prepare(ctx: &egui::Context, session: &Session, look: &Look, span: Span) -> Prepared {
     let ppp = ctx.pixels_per_point();
     let cell = termview::cell_size(ctx, &look.font());
     let palette = &look.palette;
 
-    let rows: Vec<Vec<Cell>> = {
+    let rows: (Vec<Vec<Cell>>, usize) = {
         let term = session.term.lock();
         let colors = term.colors();
         let grid = term.grid();
         let columns = term.columns();
-        let lines: Vec<Vec<Cell>> = (term.topmost_line().0..=term.bottommost_line().0)
+        let range = match span {
+            Span::Session => term.topmost_line().0..=term.bottommost_line().0,
+            Span::Screen => {
+                let offset = grid.display_offset() as i32;
+                -offset..=term.screen_lines() as i32 - 1 - offset
+            }
+        };
+        let lines: Vec<Vec<Cell>> = range
             .map(|line| {
                 let row = &grid[Line(line)];
                 (0..columns)
@@ -46,14 +68,23 @@ pub fn prepare(ctx: &egui::Context, session: &Session, look: &Look) -> Prepared 
                     .collect()
             })
             .collect();
+        // The screen as it is; the session without the blank lines around its text.
+        if span == Span::Screen {
+            return finish(ctx, look, lines, columns, ppp, cell);
+        }
         let has_text = |cells: &Vec<Cell>| cells.iter().any(|&(_, ch, _, bg, _, _)| (ch != ' ' && ch != '\0') || bg != palette.background);
         let first = lines.iter().position(has_text).unwrap_or(0);
         let last = lines.iter().rposition(has_text).unwrap_or(0);
         let fit = (((MAX_HEIGHT as f32 / ppp - 2.0 * PAD_Y) / cell.y).floor() as usize).max(1);
         let first = first.max((last + 1).saturating_sub(fit));
-        lines[first..=last].to_vec()
+        (lines[first..=last].to_vec(), columns)
     };
-    let columns = session.term.lock().columns();
+    finish(ctx, look, rows.0, rows.1, ppp, cell)
+}
+
+/// Lays out the rows chosen for a picture, `columns` wide.
+fn finish(ctx: &egui::Context, look: &Look, rows: Vec<Vec<Cell>>, columns: usize, ppp: f32, cell: Vec2) -> Prepared {
+    let palette = &look.palette;
 
     let size_points = Vec2::new(columns as f32 * cell.x + 2.0 * PAD_X, rows.len() as f32 * cell.y + 2.0 * PAD_Y);
     let size = [(size_points.x * ppp).ceil() as usize, ((size_points.y * ppp).ceil() as usize).min(MAX_HEIGHT)];
