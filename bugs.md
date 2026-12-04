@@ -147,7 +147,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Mac
   - [ ] Linux
   - [ ] Windows
-- [ ] 2026-12-04 (Herbert): **The Dock icon turns into egui's logo while the app runs,** in place of `>HT_` (his pictures: the bundle icon before launch, a white four-lobed logo after). eframe gives a window with no icon its own (`load_default_egui_icon`) and sets it as the app's icon through `setApplicationIconImage`; the Mac build gave the main window no icon. It now gets an empty one, which eframe takes as "keep the system's icon".
-  - [ ] Mac
+- [x] 2026-12-04 (Herbert): **The Dock icon turns into egui's logo while the app runs,** in place of `>HT_` (his pictures: the bundle icon before launch, a white four-lobed logo after). eframe gives a window with no icon its own (`load_default_egui_icon`) and sets it as the app's icon through `setApplicationIconImage`; the Mac build gave the main window no icon. It now gets an empty one, which eframe takes as "keep the system's icon".
+  - [x] Mac: a test copy under lldb with a breakpoint on `-[NSApplication setApplicationIconImage:]` hits it once on main's code and never with the fix (`.investigation/rust/dock-icon/lldb-main.txt`, `lldb-fixed.txt`).
   - [x] Linux: not affected (the window carries the app's own icon)
   - [x] Windows: not affected (the window carries the app's own icon)
