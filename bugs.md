@@ -143,3 +143,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
   - [x] Linux
   - [x] Windows
+- [ ] 2026-12-04 (Designer): **Terminal text shows through the narrow gap between an open submenu and the Main Menu,** as two small specks beside ☰ ▸ Shell when the terminal has text there (`.investigation/rust/pictures-camera-menu/mac-shellmenu-light.png`, x≈1197). Close the gap or let the submenu's shadow cover it.
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows
