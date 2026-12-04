@@ -4,6 +4,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
+use alacritty_terminal::grid::Dimensions;
 use egui::{Color32, ColorImage};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -150,4 +151,28 @@ fn screen_readers_find_the_terminal_by_its_tab_name_with_the_screen_text() {
     let lines: Vec<String> = node.children().filter(|c| c.role() == egui::accesskit::Role::TextRun).filter_map(|c| c.value()).collect();
     assert!(lines.iter().any(|l| l.contains("LAST LINE")), "the terminal's lines are {lines:?}");
     assert!(node.supports_text_ranges(), "the terminal has no text for screen readers");
+}
+
+#[test]
+fn the_visible_screen_picture_holds_only_the_lines_in_view() {
+    const LINES: usize = 300;
+    let (mut h, _) = printed(LINES, "screenshot-screen");
+    let ctx = h.ctx.clone();
+    let rows = h.state().session.term.lock().screen_lines();
+    let ppp = ctx.pixels_per_point();
+    let cell = termview::cell_size(&ctx, &h.state().look.font());
+    let picture = herbs_terminal::picture::screen(&ctx, &h.state().session, &h.state().look);
+    assert_eq!(picture.size[1], ((rows as f32 * cell.y + 2.0 * PAD_Y) * ppp).ceil() as usize, "the picture isn't one screen tall");
+    let lines = Lines::of(&h, &picture);
+    // The newest lines: LAST LINE on the screen's second-to-last row (the shell's cursor sits on the last).
+    assert!(lines.green(rows - 2), "the last line printed isn't in the picture");
+    assert!((0..rows).all(|n| !lines.red(n)), "the first line of the session is in a picture of the screen");
+
+    // Scrolled back to the top, the picture shows what the view shows: the first line.
+    h.state().session.term.lock().scroll_display(alacritty_terminal::grid::Scroll::Top);
+    h.run();
+    let scrolled = herbs_terminal::picture::screen(&ctx, &h.state().session, &h.state().look);
+    let lines = Lines::of(&h, &scrolled);
+    assert!(lines.red(0), "scrolled to the top, the first line isn't at the top of the picture");
+    assert!((0..rows).all(|n| !lines.green(n)), "scrolled to the top, the last line is still in the picture");
 }

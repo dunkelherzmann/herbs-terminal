@@ -1254,7 +1254,8 @@ impl Window {
             }
             ExportSession => self.export_session(shared),
             ExportSelectedText => self.export_selected_text(shared),
-            TakeScreenshot => self.take_screenshot(ctx, shared),
+            TakeScreenshot => self.take_screenshot(ctx, shared, crate::picture::Span::Session),
+            TakeScreenshotOfScreen => self.take_screenshot(ctx, shared, crate::picture::Span::Screen),
             MultiExec => {
                 self.multiexec = !self.multiexec;
                 self.multiexec_active = self.active_tab().map(|t| t.focused);
@@ -1732,12 +1733,12 @@ impl Window {
         }
     }
 
-    /// Copies the focused terminal's whole session, scrollback included, as one picture.
-    fn take_screenshot(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+    /// Copies the focused terminal's lines in view, or its whole session with the scrollback, as one picture.
+    fn take_screenshot(&mut self, ctx: &egui::Context, shared: &mut Shared, span: crate::picture::Span) {
         let Some(tab) = self.active_tab() else { return };
         let Some(pane) = tab.focused_pane() else { return };
         let look = shared.look_in(pane.profile.as_deref(), tab.zoom);
-        let prepared = crate::picture::prepare(ctx, &pane.session, &look);
+        let prepared = crate::picture::prepare(ctx, &pane.session, &look, span);
         let (send, receive) = std::sync::mpsc::channel();
         let wake = shared.wake.clone();
         std::thread::spawn(move || {
@@ -2028,7 +2029,7 @@ impl Window {
             ("Keep on Top", icons::PUSH_PIN, hint("Keep on Top", &Command::KeepOnTop, "Keep Herb's Terminal above every other app's windows."), shared.keep_on_top, "toolbar.keepOnTop", Command::KeepOnTop),
             ("MultiExec", icons::STACK, if self.multiexec { hint("Exit MultiExec", &Command::MultiExec, "Back to one tab at a time; typing goes to the current tab only.") } else { hint("MultiExec", &Command::MultiExec, "Show every tab side by side and type into all of them at once.") }, self.multiexec, "toolbar.multiExec", Command::MultiExec),
             ("Switch Terminal / Explorer", if explorer { icons::TERMINAL_WINDOW } else { icons::FOLDER }, if explorer { "Show Terminal\nReplace the file explorer with this tab's shell.".into() } else { format!("Show File Explorer\nBrowse files on {}, or on the host this tab is connected to.", crate::explorer::local_label()) }, false, "toolbar.switchView", Command::SwitchView),
-            ("Take Screenshot", if self.screenshot_done_at.is_some_and(|t| t.elapsed() < Duration::from_millis(1200)) { icons::CHECK } else { icons::CAMERA }, hint("Take Screenshot", &Command::TakeScreenshot, "Copy the whole session, scrollback included, to the clipboard as one picture, ready to paste."), false, "toolbar.takeScreenshot", Command::TakeScreenshot),
+            ("Take Screenshot", if self.screenshot_done_at.is_some_and(|t| t.elapsed() < Duration::from_millis(1200)) { icons::CHECK } else { icons::CAMERA }, commands::keys("Take Screenshot\nCopy the lines in view, or the whole session with its scrollback, to the clipboard as a picture, ready to paste."), false, "toolbar.takeScreenshot", Command::TakeScreenshot),
             ("Export Session", icons::EXPORT, hint("Export Session", &Command::ExportSession, "Save everything in this terminal, scrollback included, to a text file."), false, "toolbar.exportSession", Command::ExportSession),
         ];
         let mut leftmost_right = x;
@@ -2037,6 +2038,14 @@ impl Window {
             let mut b = ui.new_child(egui::UiBuilder::new().max_rect(r));
             if c == Command::KeepOnTop && !commands::KEEP_ON_TOP_AVAILABLE {
                 widgets::tool_button_unavailable(&mut b, chrome, icon, label, &format!("Keep on Top\n{}", commands::KEEP_ON_TOP_ELSEWHERE), id);
+            } else if c == Command::TakeScreenshot {
+                // A small menu: the screen in view, or the whole session.
+                let button = widgets::tool_button(&mut b, chrome, icon, label, &tip, active, id);
+                let popup = egui::Popup::menu(&button).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+                if let Some(inner) = popup.show(|ui| crate::menu::show(ui, &commands::screenshot_items()))
+                    && let Some(chosen) = inner.inner {
+                        command = Some(chosen);
+                    }
             } else if widgets::tool_button(&mut b, chrome, icon, label, &tip, active, id).clicked() {
                 command = Some(c);
             }

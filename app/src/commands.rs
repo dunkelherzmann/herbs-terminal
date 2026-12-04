@@ -51,7 +51,10 @@ pub enum Command {
     ClearScrollback,
     ExportSession,
     ExportSelectedText,
+    /// A picture of the whole session, scrollback included.
     TakeScreenshot,
+    /// A picture of the lines in view.
+    TakeScreenshotOfScreen,
     SplitVertically,
     SplitHorizontally,
     ClosePane,
@@ -133,6 +136,7 @@ pub fn default_shortcut(command: &Command) -> Option<KeyboardShortcut> {
             ExportSession => k(c, Key::S),
             ExportSelectedText => k(cs, Key::S),
             TakeScreenshot => k(Modifiers { alt: true, ..cs }, Key::S),
+            TakeScreenshotOfScreen => k(ca, Key::S),
             SplitVertically => k(c, Key::D),
             SplitHorizontally => k(cs, Key::D),
             ClosePane => k(ca, Key::W),
@@ -198,6 +202,7 @@ pub fn default_shortcut(command: &Command) -> Option<KeyboardShortcut> {
             ExportSession => k(ctrl_shift, Key::S),
             ExportSelectedText => k(ctrl_alt, Key::S),
             TakeScreenshot => k(Modifiers { shift: true, ..ctrl_alt }, Key::S),
+            TakeScreenshotOfScreen => k(Modifiers { shift: true, ..ctrl_alt }, Key::C),
             Copy => k(ctrl_shift, Key::C),
             Paste => k(ctrl_shift, Key::V),
             PasteEscaped => k(ctrl_alt, Key::V),
@@ -509,13 +514,24 @@ fn macro_items(c: &MenuContext) -> Vec<MenuItem> {
     items
 }
 
+/// The two screenshots, in the Shell menu and in the camera button's menu.
+pub fn screenshot_items() -> [MenuItem; 2] {
+    use Command::*;
+    [
+        MenuItem::item("Screenshot of Visible Screen", TakeScreenshotOfScreen, "Copy the lines in view now to the clipboard as a picture."),
+        MenuItem::item("Screenshot of Whole Session", TakeScreenshot, "Copy the whole session, scrollback included, to the clipboard as one picture."),
+    ]
+}
+
 pub fn shell_items(c: &MenuContext) -> Vec<MenuItem> {
     use Command::*;
     let mut items = vec![
         MenuItem::item("New Tab", NewTab, "Open another local terminal in this window."),
         MenuItem::item("Export Session…", ExportSession, "Save everything in this terminal, scrollback included, to a text file."),
         MenuItem::item("Export Selected Text…", ExportSelectedText, "Save the selected text to a text file.").disabled(!c.has_selection),
-        MenuItem::item("Take Screenshot", TakeScreenshot, "Copy the whole session, scrollback included, to the clipboard as one picture."),
+    ];
+    items.extend(screenshot_items());
+    items.extend([
         MenuItem::item("Print…", Print, "Print everything in this terminal, scrollback included, in black on white."),
         MenuItem::item("Split Vertically", SplitVertically, "Place a new pane beside this one."),
         MenuItem::item("Split Horizontally", SplitHorizontally, "Place a new pane below this one."),
@@ -559,7 +575,7 @@ pub fn shell_items(c: &MenuContext) -> Vec<MenuItem> {
         MenuItem::check("Allow Mouse Reporting", MouseReporting, "Let programs such as vim and htop use the mouse in this terminal.", c.mouse_reporting),
         MenuItem::check("Read-Only", ReadOnly, "Keep typing, pastes, drops and clicks from the program in this terminal.", c.read_only),
         MenuItem::check("Terminal Inspector", Inspector, "Show what this terminal runs and how it's set up.", c.inspector),
-    ];
+    ]);
     if cfg!(target_os = "macos") {
         items.push(MenuItem::Separator);
         items.push(MenuItem::check("Secure Keyboard Entry", SecureKeyboardEntry, "Stop other apps from reading what you type.", c.secure_entry));
@@ -667,7 +683,7 @@ pub fn main_menu(c: &MenuContext) -> Vec<MenuItem> {
 pub fn shortcut_commands() -> Vec<Command> {
     use Command::*;
     let mut list = vec![
-        NewTab, NewWindow, UndoCloseTab, Print, Inspector, TabOverview, CloseTab, CloseWindow, ExportSession, ExportSelectedText, TakeScreenshot, FindNext, FindPrevious,
+        NewTab, NewWindow, UndoCloseTab, Print, Inspector, TabOverview, CloseTab, CloseWindow, ExportSession, ExportSelectedText, TakeScreenshot, TakeScreenshotOfScreen, FindNext, FindPrevious,
         UseSelectionForFind, JumpToSelection, PreviousMark, NextMark, ClearToPreviousMark, SplitVertically, SplitHorizontally, ClosePane, NextPane,
         PreviousPane, MultiExec, ConnectSsh, PreviousTab, NextTab, RenameTab, MoveTabLeft, MoveTabRight, HardReset, Reset,
         ClearScrollback, ClearToStart, ZoomBigger, ZoomSmaller, ZoomDefault, PasteEscaped, AdvancedPaste, PasteSelection, CopyAsHtml, Copy, Cut, Paste, SelectAll,
@@ -782,6 +798,7 @@ mod tests {
         // ⇧⌘S exports the selected text, as in Terminal.app; the picture moves to ⌥⇧⌘S.
         assert_eq!(shortcut_text(&Command::ExportSelectedText), "⇧⌘S");
         assert_eq!(shortcut_text(&Command::TakeScreenshot), "⌥⇧⌘S");
+        assert_eq!(shortcut_text(&Command::TakeScreenshotOfScreen), "⌥⌘S");
         assert_eq!(shortcut_text(&Command::FindNext), "⌘G");
         assert_eq!(shortcut_text(&Command::FindPrevious), "⇧⌘G");
         assert_eq!(shortcut_text(&Command::UseSelectionForFind), "⌘E");

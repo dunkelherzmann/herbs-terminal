@@ -803,6 +803,7 @@ fn named_command(name: &str) -> Option<Command> {
         "clear-to-previous-mark" => ClearToPreviousMark,
         "close-window-command" => CloseWindow,
         "take-screenshot" => TakeScreenshot,
+        "take-screenshot-screen" => TakeScreenshotOfScreen,
         "split-vertical" => SplitVertically,
         "split-horizontal" => SplitHorizontally,
         "close-pane" => ClosePane,
