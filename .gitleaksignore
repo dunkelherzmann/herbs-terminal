@@ -1,0 +1,3 @@
+# A made-up password in a test of the old Swift app's Saved Passwords (commit e118418, kept only on the local
+# history-before-github branch, which gitleaks scans with every other ref). Not a secret.
+e1184187752e82714a1afd702a338e65f7cd96ea:macos/Tests/HerbsTerminalTests/SavedPasswordTests.swift:generic-api-key:25
