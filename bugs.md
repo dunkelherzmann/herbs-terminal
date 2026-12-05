@@ -155,3 +155,9 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
   - [x] Linux: not affected (the security step runs on the Mac)
   - [x] Windows: not affected (the security step runs on the Mac)
+- [x] **`scripts/mutants.sh` ran outside the Mac's slot with no memory limit** (*found in review* 2026-12-05: a mutation run beside other heavy runs could take the Mac past its memory budget). It now takes the slot five mutants at a time and queues again after each chunk, runs one job and kills any of its processes above 4 GB.
+  - [x] Mac
+- [ ] 2026-12-05 (all platforms, *found in testing*): **`core/src/keep.rs` is barely tested**: a mutation run (`scripts/mutants.sh core/src/keep.rs`) missed 11 of 27 mutants. No test notices `folder`, `history_file`, `save_scrollback`, `scrollback` or `clean` doing nothing or returning something else, nor `trim` keeping one byte too many. Tests that save, read back and clean a scrollback in a scratch folder would catch them.
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows

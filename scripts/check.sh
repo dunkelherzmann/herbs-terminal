@@ -28,7 +28,7 @@ for machine in $MACHINES; do
     case "$machine" in
     mac)
         (PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-         gitleaks git . --no-banner --no-color --redact 2>&1 && cargo audit 2>&1 && sh -c "$STEPS" 2>&1
+         gitleaks git . --no-banner --no-color --redact 2>&1 && cargo audit 2>&1 && node --test scripts/mutants-test.mjs 2>&1 && sh -c "$STEPS" 2>&1
          echo $? >"$LOGS/mac.status") >"$LOGS/mac.log" 2>&1 &
         ;;
     linux)
