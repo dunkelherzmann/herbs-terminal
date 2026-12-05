@@ -151,7 +151,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac: a test copy under lldb with a breakpoint on `-[NSApplication setApplicationIconImage:]` hits it once on main's code and never with the fix (`.investigation/rust/dock-icon/lldb-main.txt`, `lldb-fixed.txt`).
   - [x] Linux: not affected (the window carries the app's own icon)
   - [x] Windows: not affected (the window carries the app's own icon)
-- [x] 2026-12-05 (Mac, *found in testing*): **`scripts/check.sh`'s security step failed on a made-up test password** in the old Swift app's tests (commit e118418, on the local `history-before-github` branch, which `gitleaks` scans with every other ref). It is now in `.gitleaksignore`, with a comment. Fixed in #PR.
+- [x] 2026-12-05 (Mac, *found in testing*): **`scripts/check.sh`'s security step failed on a made-up test password** in the old Swift app's tests (commit e118418, on the local `history-before-github` branch, which `gitleaks` scans with every other ref). It is now in `.gitleaksignore`, with a comment. Fixed in #13.
   - [x] Mac
   - [x] Linux: not affected (the security step runs on the Mac)
   - [x] Windows: not affected (the security step runs on the Mac)
