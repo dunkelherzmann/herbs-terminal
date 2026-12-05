@@ -1,11 +1,164 @@
 #!/bin/sh
-# Changes the core's code in small ways and checks that a unit test notices each one (cargo-mutants). Slow; run it on
-# the files a change touched:  scripts/mutants.sh core/src/macros.rs …   (no argument: the whole core)
-set -eu
-cd "$(dirname "$0")/.."
-command -v cargo-mutants >/dev/null || { echo "cargo install --locked cargo-mutants" >&2; exit 1; }
-set -- ${@+"$@"}
+# Mutation testing with cargo-mutants on the Rust core: changes the code in small ways (a `+` to `-`,
+# a function body to `Default::default()`) and checks that some test fails. A "missed" mutant is code
+# the tests don't really check. Reports only; it doesn't block a merge.
+#
+#   scripts/mutants.sh            every mutant in the core (slow)
+#   scripts/mutants.sh FILE...    mutants in these files (paths relative to the repo root)
+#
+# MUTANTS_JOBS overrides the number of parallel jobs (1 unless set).
+# MUTANTS_MEM_GB (4) caps the memory of each build or test process of the run: a mutant can make a test allocate
+# without end, so a watchdog kills any process of this run's copies above it and logs it in
+# .build/mutants/memory.log; a killed test counts as caught.
+# On Herbert's Mac the run takes the mac slot MUTANTS_CHUNK mutants at a time (5) and queues again after each chunk,
+# so whoever waits for the slot goes next instead of after the whole run. The chunks test a copy of the tree taken
+# at the start: edits made meanwhile don't reach them.
+# Results: .build/mutants/mutants.out/ (missed.txt, caught.txt, timeout.txt), filled chunk by chunk; each chunk's own
+# logs are in .build/mutants/chunks/. Needs `cargo install --locked cargo-mutants`.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SLOT="$HOME/.agents/library/herberts-preferences/scripts/slot.py"
+PACKAGE="ht-core"
+PATH="$HOME/.cargo/bin:$PATH"
+cd "$ROOT" || exit 2
+
+# DIR ARGS...: one cargo-mutants run of this tree, results and logs in DIR, no process of it above the cap.
+cargo_run() {
+    dir=$1
+    shift
+    mkdir -p "$dir"
+    : >"$dir/memory.log"
+    # One job by default: each job copies the tree and runs the tests, and parallel jobs beside other heavy runs
+    # can take the Mac past the 24 GB Herbert allows them.
+    cargo mutants --package "$PACKAGE" --output "$dir" --no-shuffle --jobs "${MUTANTS_JOBS:-1}" "$@" >"$dir/run.log" 2>&1 &
+    run=$!
+    trap 'kill "$run" 2>/dev/null; wait "$run" 2>/dev/null; exit 143' INT TERM HUP
+    cap=$(( ${MUTANTS_MEM_GB:-4} * 1048576 ))
+    # cargo-mutants copies the tree to $TMPDIR/cargo-mutants-<folder name>-XXXX.tmp; only this run's copies are watched.
+    copy="cargo-mutants-$(basename "$ROOT")-"
+    while kill -0 "$run" 2>/dev/null; do
+        # The copy's name goes through the environment, so awk's own command line doesn't match it.
+        ps -axo pid=,rss=,command= | CAP="$cap" COPY="$copy" awk 'index($0, ENVIRON["COPY"]) && $2 > ENVIRON["CAP"] + 0' |
+            while read -r pid kb cmd; do
+                kill -9 "$pid" 2>/dev/null &&
+                    echo "$(date '+%H:%M:%S') killed $pid at $(( kb / 1048576 )) GB: $(echo "$cmd" | cut -c1-200)" >>"$dir/memory.log"
+            done
+        sleep 1
+    done
+    wait "$run"
+}
+
+# One chunk, run again by this script under slot.py from the copy of the tree.
+if [ "${1:-}" = --chunk ]; then
+    shift
+    cargo_run "$@"
+    exit
+fi
+
+OUT="$ROOT/.build/mutants"
+R="$OUT/mutants.out"
+mkdir -p "$OUT"
+if ! cargo mutants --version >/dev/null 2>&1; then
+    echo "mutants: cargo-mutants isn't installed; run: cargo install --locked cargo-mutants"
+    exit 2
+fi
+# Claimed before anything is written in $OUT: a second run must leave the first one's diff and results alone.
+if [ -f "$OUT/run.pid" ] && kill -0 "$(cat "$OUT/run.pid")" 2>/dev/null; then
+    echo "mutants: a run is already going in this worktree (pid $(cat "$OUT/run.pid")); wait for it or stop it"
+    exit 2
+fi
+echo $$ >"$OUT/run.pid"
+SNAPSHOT=""
+child=""
+pending=""
+# Adds a chunk's results and logs to the run's: after each chunk, and on the way out of a stopped one.
+collect() {
+    [ -n "$pending" ] || return 0
+    for list in caught missed timeout unviable; do
+        [ -f "$pending/mutants.out/$list.txt" ] && cat "$pending/mutants.out/$list.txt" >>"$R/$list.txt"
+    done
+    [ -f "$pending/run.log" ] && cat "$pending/run.log" >>"$OUT/run.log"
+    [ -f "$pending/memory.log" ] && cat "$pending/memory.log" >>"$OUT/memory.log"
+    pending=""
+}
+trap 'collect; rm -rf "$OUT/run.pid" ${SNAPSHOT:+"$SNAPSHOT"}' EXIT
+trap '[ -n "$child" ] && kill "$child" 2>/dev/null && wait "$child" 2>/dev/null; exit 130' INT TERM HUP
 files=""
 for f in "$@"; do files="$files --file $f"; done
 # shellcheck disable=SC2086
-exec cargo mutants -p ht-core -o .build/mutants $files
+set -- $files
+if ! listed="$(cargo mutants --package "$PACKAGE" --list "$@" 2>"$OUT/run.log")"; then
+    echo "mutants: cargo-mutants couldn't list the mutants; see .build/mutants/run.log"
+    tail -5 "$OUT/run.log"
+    exit 1
+fi
+total=$(printf '%s' "$listed" | grep -c .)
+rm -rf "$R" "$R.old" "$OUT/chunks"
+if [ "$total" = 0 ]; then
+    echo "mutants: nothing to mutate in $PACKAGE's changes"
+    exit 0
+fi
+mkdir -p "$R"
+: >"$OUT/run.log"
+: >"$OUT/memory.log"
+
+# Chunks only where there is a slot to give back; a caller that holds one already gets a single run.
+chunks=1
+if [ -z "${SLOT_HELD:-}" ] && [ -f "$SLOT" ]; then
+    size="${MUTANTS_CHUNK:-5}"
+    chunks=$(( (total + size - 1) / size ))
+    SNAPSHOT="$(mktemp -d "${TMPDIR:-/tmp}/ht-mutants.XXXXXX")" || exit 2
+    tree="$SNAPSHOT/$(basename "$ROOT")"
+    mkdir "$tree"
+    # What cargo-mutants would copy: tracked and new files, not ignored ones.
+    git ls-files -z --cached --others --exclude-standard | perl -0 -ne 'chomp; print "$_\0" if -e || -l' |
+        tar --null -T - -cf - | tar -xf - -C "$tree"
+    [ -f "$tree/scripts/mutants.sh" ] || { echo "mutants: couldn't copy the tree to $tree"; exit 1; }
+    branch="$(git branch --show-current)"
+fi
+
+timeout=""
+k=0
+while [ "$k" -lt "$chunks" ]; do
+    dir="$OUT/chunks/$k"
+    pending=$dir
+    # The first chunk tests the unchanged tree and sets the time limit; the later ones reuse its limit.
+    if [ -n "$timeout" ]; then limit="--baseline skip --timeout $timeout"; else limit="--timeout-multiplier 3"; fi
+    if [ -n "$SNAPSHOT" ]; then
+        # shellcheck disable=SC2086
+        SLOT_HELD=1 python3 "$SLOT" run mac --gb $(( ${MUTANTS_JOBS:-1} * 4 )) --who "mutants.sh $branch $(( k + 1 ))/$chunks" -- \
+            sh "$tree/scripts/mutants.sh" --chunk "$dir" --shard "$k/$chunks" $limit "$@" &
+        child=$!
+        wait "$child"
+        code=$?
+        child=""
+    else
+        # shellcheck disable=SC2086
+        cargo_run "$dir" --shard 0/1 $limit "$@"
+        code=$?
+    fi
+    collect
+    # cargo-mutants exits 2 when mutants were missed and 3 on timeouts; that's a report, not a failure.
+    case $code in
+        0|2|3) ;;
+        *)
+            echo "mutants: cargo-mutants failed (exit $code) in chunk $(( k + 1 ))/$chunks; the earlier chunks' results are in .build/mutants/mutants.out; see .build/mutants/run.log"
+            tail -5 "$OUT/run.log"
+            exit 1 ;;
+    esac
+    if [ "$k" = 0 ] && [ "$chunks" -gt 1 ]; then
+        # cargo-mutants' own rule: three times the baseline's test time, at least 20 s. Unread, every chunk runs it.
+        timeout="$(python3 -I -c 'import json, math, sys
+for o in json.load(open(sys.argv[1]))["outcomes"]:
+    if o["scenario"] == "Baseline":
+        print(max(20, math.ceil(3 * sum(p["duration"] for p in o["phase_results"] if p["phase"] == "Test"))))' \
+            "$dir/mutants.out/outcomes.json" 2>/dev/null)"
+    fi
+    k=$(( k + 1 ))
+done
+
+[ -s "$OUT/memory.log" ] && echo "mutants: $(grep -c . "$OUT/memory.log") process(es) killed above ${MUTANTS_MEM_GB:-4} GB; see .build/mutants/memory.log"
+count() { n=$(grep -c . "$R/$1" 2>/dev/null); echo "${n:-0}"; }
+echo "mutants: $(count caught.txt) caught, $(count missed.txt) missed, $(count timeout.txt) timed out, $(count unviable.txt) unviable"
+[ -s "$R/missed.txt" ] && sed 's/^/    missed: /' "$R/missed.txt" | head -20
+exit 0
