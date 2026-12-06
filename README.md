@@ -20,7 +20,6 @@ It runs on macOS 15 or later (Apple silicon), Windows 10 and 11 (64-bit) and Lin
 - Session restore: after a restart, tabs reopen where you left them.
 - iTerm2 color presets: import any `.itermcolors` theme.
 - Uploads and downloads with progress, cancel and retry.
-
 - Macros: record what you type with its pauses and play it again, kept in the encrypted vault.
 - Marks to jump between prompts, clickable links, a tab overview, printing, a read-only mode, and shortcuts you can change.
 
