@@ -59,7 +59,7 @@ pub struct Shared {
     pub keep_on_top: bool,
     /// The test bridge's answer for the next open or save dialog.
     pub chosen_file: Option<PathBuf>,
-    /// The last file Export Session wrote, for the test bridge.
+    /// The last file Export Text As wrote, for the test bridge.
     pub last_export: Option<PathBuf>,
     /// Saved logins and snippets (locked until the Administrator Password is entered).
     pub vault: ht_core::vault::Vault,
@@ -1504,18 +1504,18 @@ impl Window {
         let Some(pane) = tab.focused_pane() else { return };
         let text = termview::all_text(&pane.session) + "\n";
         let name = tab.name();
-        self.export_text(shared, &name, text, "Export Session", "The session couldn't be saved");
+        self.export_text(shared, &name, text, "Export Text As", "The text couldn't be saved");
     }
 
-    /// Export Selected Text (⇧⌘S), as in Terminal.app: the selection, to a file named like Export Session's.
+    /// Export Selected Text As (⇧⌘S), as in Terminal.app: the selection, to a file named like Export Text As's.
     fn export_selected_text(&mut self, shared: &mut Shared) {
         let Some(text) = self.selected_text() else {
-            self.dialog = Some(Dialog::Message { title: "No text is selected".into(), text: "Select the text to export first, then choose Export Selected Text again.".into() });
+            self.dialog = Some(Dialog::Message { title: "No text is selected".into(), text: "Select the text to export first, then choose Export Selected Text As again.".into() });
             return;
         };
         let name = self.active_tab().map(|t| t.name()).unwrap_or_default();
         let text = if text.ends_with('\n') { text } else { text + "\n" };
-        self.export_text(shared, &name, text, "Export Selected Text", "The selected text couldn't be saved");
+        self.export_text(shared, &name, text, "Export Selected Text As", "The selected text couldn't be saved");
     }
 
     fn export_text(&mut self, shared: &mut Shared, tab_name: &str, text: String, title: &str, failed: &str) {
@@ -2030,7 +2030,7 @@ impl Window {
             ("MultiExec", icons::STACK, if self.multiexec { hint("Exit MultiExec", &Command::MultiExec, "Back to one tab at a time; typing goes to the current tab only.") } else { hint("MultiExec", &Command::MultiExec, "Show every tab side by side and type into all of them at once.") }, self.multiexec, "toolbar.multiExec", Command::MultiExec),
             ("Switch Terminal / Explorer", if explorer { icons::TERMINAL_WINDOW } else { icons::FOLDER }, if explorer { "Show Terminal\nReplace the file explorer with this tab's shell.".into() } else { format!("Show File Explorer\nBrowse files on {}, or on the host this tab is connected to.", crate::explorer::local_label()) }, false, "toolbar.switchView", Command::SwitchView),
             ("Take Screenshot", if self.screenshot_done_at.is_some_and(|t| t.elapsed() < Duration::from_millis(1200)) { icons::CHECK } else { icons::CAMERA }, commands::keys("Take Screenshot\nCopy the lines in view, or the whole session with its scrollback, to the clipboard as a picture, ready to paste."), false, "toolbar.takeScreenshot", Command::TakeScreenshot),
-            ("Export Session", icons::EXPORT, hint("Export Session", &Command::ExportSession, "Save everything in this terminal, scrollback included, to a text file."), false, "toolbar.exportSession", Command::ExportSession),
+            ("Export Text", icons::EXPORT, hint("Export Text As", &Command::ExportSession, "Save everything in this terminal, scrollback included, to a text file."), false, "toolbar.exportSession", Command::ExportSession),
         ];
         let mut leftmost_right = x;
         for (label, icon, tip, active, id, c) in buttons {

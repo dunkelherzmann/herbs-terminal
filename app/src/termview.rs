@@ -1359,7 +1359,7 @@ fn style_code((fg, bg, flags): (AnsiColor, AnsiColor, Flags)) -> String {
     format!("\x1b[{}m", codes.join(";"))
 }
 
-/// The whole text of the terminal, scrollback included (Export Session, the test bridge).
+/// The whole text of the terminal, scrollback included (Export Text As, the test bridge).
 pub fn all_text(session: &Session) -> String {
     let term = session.term.lock();
     let top = Point::new(term.topmost_line(), Column(0));

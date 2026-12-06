@@ -468,7 +468,7 @@ def _(c):
     c.command("restore-size", settle=1.5)
     c.until(lambda s: (c.pane(s)["columns"], c.pane(s)["rows"]) == default_grid(c), f"expected {default_grid(c)} after Restore Default Size")
 
-@test("W6", "Export Session")
+@test("W6", "Export Text")
 def _(c):
     c.probe("export-session")
     marker = c.say("EXPORTME")
