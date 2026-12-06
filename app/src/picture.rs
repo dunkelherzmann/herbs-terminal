@@ -15,7 +15,7 @@ use crate::termview::{self, Canvas, Cell, Look, PAD_X, PAD_Y};
 pub const MAX_HEIGHT: usize = 32_768;
 
 /// Draws every line of the session, from the first line of scrollback to the last line with text, at the window's
-/// pixel density. Blank lines above the first text and below the last are left out, as Export Session does.
+/// pixel density. Blank lines above the first text and below the last are left out, as Export Text As does.
 pub fn session(ctx: &egui::Context, session: &Session, look: &Look) -> ColorImage {
     prepare(ctx, session, look, Span::Session).render()
 }

@@ -13,7 +13,7 @@ When the app gains a feature, add it here with the next free id in its group.
 - **W3** Title in the middle: `user@host ~`, following the shell's title, current folder and foreground program; home shown as `~`.
 - **W4** Secrets in a command line (`user:pass@`, `--password=`, `*_TOKEN=`) hidden in the title.
 - **W5** Double-click the title: default window size and text zoom. Right-click: make the current size and text size the defaults.
-- **W6** Export Session button and shortcut: whole scrollback to `<tab> <Unix time>.txt`, the time in seconds.
+- **W6** Export Text button and shortcut: whole scrollback to `<tab> <Unix time>.txt`, the time in seconds.
 - **W7** Take Screenshot button and shortcut: the focused terminal's whole session, scrollback and screen, as one picture on the clipboard.
 - **W8** Show File Explorer / Show Terminal button.
 - **W9** MultiExec button (toggle).
@@ -28,7 +28,7 @@ When the app gains a feature, add it here with the next free id in its group.
 - **W19** Every menu in the window: on the Mac the system menu bar holds only the app menu, the Main Menu has Edit, Shell and Window submenus, Hide and Quit, and every shortcut still works. On Linux and Windows the Main Menu holds Edit, Shell and Window in the Mac's order.
 - **W20** A closed window leaves the session: after New Window and closing that window with its close button, the session holds one window, so the next launch opens one.
 - **W21** On Linux Ctrl+Shift+Q closes the window (Window ▸ Close Window), as in Ptyxis; the app keeps running while another window is open.
-- **W22** Export Selected Text (⇧⌘S) saves the selection to a private text file; Take Screenshot is ⌥⇧⌘S.
+- **W22** Export Selected Text As (⇧⌘S) saves the selection to a private text file; Take Screenshot is ⌥⇧⌘S.
 - **W23** A window that is minimized, covered or on another desktop keeps working: output, titles, bells, connections, transfers, macros and the question before closing.
 
 ## T: Tabs
@@ -110,10 +110,10 @@ When the app gains a feature, add it here with the next free id in its group.
 
 ## M: Menus
 
-- **M1** Shell menu: New Tab, Export Session, Take Screenshot, New Tab with Profile, Use Profile.
+- **M1** Shell menu: New Tab, Export Text As, Take Screenshot, New Tab with Profile, Use Profile.
 - **M2** Shell menu: Split Vertically / Horizontally, Close Pane, Next / Previous Pane.
 - **M3** Shell menu: MultiExec, Run Command on Hosts….
-- **M4** Shell menu: New Remote Connection, Disconnect.
+- **M4** Shell menu: Connect via SSH, Disconnect.
 - **M5** Shell menu: Previous / Next Tab, Rename Tab, Move Tab Left / Right.
 - **M6** Shell menu: Reset, Hard Reset.
 - **M7** Edit: Clear to Start, Clear Scrollback.

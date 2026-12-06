@@ -1,0 +1,4 @@
+- [x] 2026-12-06 (Mac, Linux, Windows): **Every word in the window is the one other terminals use.** His rule: labels, settings, messages and help use the names apps that do the same job use, no coined words, his own words kept. Checked against Terminal.app, iTerm2, Ghostty, Windows Terminal, GNOME Terminal, Ptyxis, MobaXterm and Termius in `docs/terms.md`. Changed: Export Text As… and Export Selected Text As… (Terminal.app), Mouse reporting and Focus reporting in the inspector, and Connect via SSH… in the Shell menu.
+  - [x] Mac: check.sh passes (272 tests); the inspector picture shows Mouse reporting and Focus reporting.
+  - [x] Linux: build, clippy and every test pass on the ZBook (249 tests).
+  - [x] Windows: check.sh passes on the PC (213 tests).

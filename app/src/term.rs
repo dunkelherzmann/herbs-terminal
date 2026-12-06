@@ -178,7 +178,7 @@ pub struct Session {
     exit_code: Arc<parking_lot::Mutex<Option<i32>>>,
     /// In the Flatpak, where the shell on the host writes its own process id (see [`Session::shell_pid`]).
     host_pid: Option<HostPid>,
-    /// Everything the program printed, kept for the test bridge's text reads and Export Session.
+    /// Everything the program printed, kept for the test bridge's text reads and Export Text As.
     pub columns: u16,
     pub rows: u16,
     /// How the shell quotes words, for dropped paths and Paste Escaped Text: POSIX or fish on the Mac and Linux; on

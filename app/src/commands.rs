@@ -436,7 +436,7 @@ pub struct MenuContext {
     pub can_undo_close: bool,
     /// The current tab is pinned.
     pub pinned: bool,
-    /// The focused terminal has selected text (Export Selected Text, Use Selection for Find, Jump to Selection).
+    /// The focused terminal has selected text (Export Selected Text As, Use Selection for Find, Jump to Selection).
     pub has_selection: bool,
     /// The focused pane's profile uses Option as Meta.
     pub option_as_meta: bool,
@@ -527,8 +527,8 @@ pub fn shell_items(c: &MenuContext) -> Vec<MenuItem> {
     use Command::*;
     let mut items = vec![
         MenuItem::item("New Tab", NewTab, "Open another local terminal in this window."),
-        MenuItem::item("Export Session…", ExportSession, "Save everything in this terminal, scrollback included, to a text file."),
-        MenuItem::item("Export Selected Text…", ExportSelectedText, "Save the selected text to a text file.").disabled(!c.has_selection),
+        MenuItem::item("Export Text As…", ExportSession, "Save everything in this terminal, scrollback included, to a text file."),
+        MenuItem::item("Export Selected Text As…", ExportSelectedText, "Save the selected text to a text file.").disabled(!c.has_selection),
     ];
     items.extend(screenshot_items());
     items.extend([
@@ -554,7 +554,7 @@ pub fn shell_items(c: &MenuContext) -> Vec<MenuItem> {
                 .map(|p| MenuItem::check(p, UseProfile(p.clone()), "Use this profile in the focused terminal.", *p == c.current_profile))
                 .collect(),
         },
-        MenuItem::item("New Remote Connection…", ConnectSsh, "Open a remote shell."),
+        MenuItem::item("Connect via SSH…", ConnectSsh, "Open a remote shell."),
         MenuItem::item("Disconnect", Disconnect, "End this tab's SSH session.").disabled(!c.connected),
         MenuItem::Separator,
         MenuItem::item("Show Previous Tab", PreviousTab, "Select the tab to the left."),
