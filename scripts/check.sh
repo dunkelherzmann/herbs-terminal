@@ -18,6 +18,18 @@ LOGS="$ROOT/.build/check"
 mkdir -p "$LOGS"
 rm -f "$LOGS"/*.status "$LOGS"/*.log
 MACHINES="${*:-mac linux windows}"
+# A machine marked down (`slot.py down`, from the agent queue's crew-slots.json: Herbert's rule, when a machine stops
+# answering, reroute and don't hold work for it) isn't run: its line reads "<machine>: skipped (down), owed", and
+# `slot.py owe` adds this commit to the queue's owed-checks.md, to run once it answers. Without slot.py all run.
+SLOT="$HOME/.agents/library/herberts-preferences/scripts/slot.py"
+DOWN=""
+if [ -f "$SLOT" ]; then
+    up=""
+    for m in $MACHINES; do
+        if [ "$m" != mac ] && python3 "$SLOT" down "$m"; then DOWN="$DOWN $m"; else up="$up $m"; fi
+    done
+    MACHINES="${up# }"
+fi
 [ -z "$(git status --porcelain)" ] || echo "check.sh: there are uncommitted changes; Linux and Windows test the last commit" >&2
 COMMIT="$(git rev-parse --short HEAD)"
 DIR="herbs-terminal-check"
@@ -28,7 +40,7 @@ for machine in $MACHINES; do
     case "$machine" in
     mac)
         (PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-         gitleaks git . --no-banner --no-color --redact 2>&1 && cargo audit 2>&1 && node --test scripts/mutants-test.mjs 2>&1 && sh -c "$STEPS" 2>&1
+         gitleaks git . --no-banner --no-color --redact 2>&1 && cargo audit 2>&1 && node --test scripts/mutants-test.mjs scripts/check-down-test.mjs 2>&1 && sh -c "$STEPS" 2>&1
          echo $? >"$LOGS/mac.status") >"$LOGS/mac.log" 2>&1 &
         ;;
     linux)
@@ -62,4 +74,7 @@ for machine in $MACHINES; do
         grep -E '^error|panicked at|FAILED|leaks found|vulnerabilit' "$LOGS/$machine.log" | head -8 | sed 's/^/    /'
     fi
 done
+# A run where every machine asked for is down says so, as its exit status alone would read as a pass.
+for m in $DOWN; do python3 "$SLOT" owe "$m" "$ROOT" || failed=1; done
+[ -n "$MACHINES" ] || echo "check.sh: every machine asked for is down: nothing ran"
 exit $failed

@@ -231,3 +231,4 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [x] Mac: arboard put TIFF on the Mac's clipboard; the app now writes PNG itself, offered first (`the_mac_pasteboard_gets_png_and_no_tiff`, on a pasteboard of its own). A 300-line session: PNG 2.1 MB, JPEG 2.5 MB at full quality, TIFF 38 MB.
   - [x] Linux: already PNG (arboard writes image/png); `a_picture_becomes_a_png_of_its_size` passes on the ZBook.
   - [x] Windows: already PNG beside the bitmap (arboard's PNG format); `a_picture_becomes_a_png_of_its_size` passes on the PC.
+
