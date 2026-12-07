@@ -56,7 +56,7 @@
       A file explorer beside every shell, with a text editor, that follows the shell over SSH on the same connection.
     </td>
     <td width="25%" valign="top">
-      <h3>🖧&nbsp;&nbsp;Many hosts</h3>
+      <h3>🖥️&nbsp;&nbsp;Many hosts</h3>
       Type into several terminals at once with MultiExec, or run one command on many machines and see each result.
     </td>
     <td width="25%" valign="top">
@@ -81,18 +81,18 @@
 
 ## Features
 
-- A file explorer in the style of Thunar, with a built-in text editor. It follows the shell when you SSH to another host, and reuses that connection, so you log in once.
-- MultiExec: type into several terminals at once, as in MobaXterm.
-- Run Command on Hosts: one command on several machines, with each host's result.
-- A login vault for SSH logins, encrypted with AES-256 under an Administrator Password, and snippets it can type into the terminal for you.
-- Administrator mode: work on files as root, on this Mac or on the host, over SFTP with sudo.
-- Split panes, horizontal and vertical, in every tab.
-- Keep on Top: keep the app's windows above other apps, full-screen ones included.
-- Session restore: after a restart, tabs reopen where you left them.
-- iTerm2 color presets: import any `.itermcolors` theme.
-- Uploads and downloads with progress, cancel and retry.
-- Macros: record what you type with its pauses and play it again, kept in the encrypted vault.
-- Marks to jump between prompts, clickable links, a tab overview, printing, a read-only mode, and shortcuts you can change.
+- **A file explorer** in the style of Thunar, with a built-in text editor. It follows the shell when you SSH to another host, and reuses that connection, so you log in once.
+- **MultiExec:** type into several terminals at once, as in MobaXterm.
+- **Run Command on Hosts:** one command on several machines, with each host's result.
+- **A login vault** for SSH logins, encrypted with AES-256 under an Administrator Password, and snippets it can type into the terminal for you.
+- **Administrator mode:** work on files as root, on this Mac or on the host, over SFTP with sudo.
+- **Split panes,** horizontal and vertical, in every tab.
+- **Keep on Top:** keep the app's windows above other apps, full-screen ones included.
+- **Session restore:** after a restart, tabs reopen where you left them.
+- **iTerm2 color presets:** import any `.itermcolors` theme.
+- **Uploads and downloads** with progress, cancel and retry.
+- **Macros:** record what you type with its pauses and play it again, kept in the encrypted vault.
+- **Marks** to jump between prompts, clickable links, a tab overview, printing, a read-only mode, and shortcuts you can change.
 
 How each part works is in [SPECIFICATION.md](SPECIFICATION.md).
 
@@ -162,19 +162,6 @@ Or download `Herbs-Terminal-<version>-Windows-Setup.exe` and open it: SmartScree
 
 Quit a running copy before you update it. Settings and saved logins are kept. They live in `~/Library/Application Support/HerbsTerminal` on the Mac, `~/.config/herbs-terminal` on Linux (`~/.var/app/org.herbsterminal.app/config/herbs-terminal` for the Flatpak) and `%APPDATA%\HerbsTerminal` on Windows.
 
-## Build from source
-
-You need git and [Rust](https://rustup.rs) on every system. Clone it first:
-
-```sh
-git clone https://github.com/dunkelherzmann/herbs-terminal.git
-cd herbs-terminal
-```
-
-- **macOS:** `xcode-select --install` once, then `macos/scripts/build.sh --install`. An app built on your own Mac opens without a warning.
-- **Linux:** `sh linux/scripts/flatpak.sh --install`, which fetches the Flatpak builder and the GNOME 49 SDK if they're missing. `sh linux/scripts/portable.sh` makes the single file.
-- **Windows:** the Visual Studio Build Tools (C++) and [Inno Setup 6](https://jrsoftware.org/isinfo.php), then `powershell -ExecutionPolicy Bypass -File windows\scripts\build.ps1 -Install`.
-
 ## Before you use it
 
 - **It's a testing app.** Keep another way into your servers, and back up anything you edit or delete as root.
@@ -186,13 +173,34 @@ cd herbs-terminal
 - **Linux:** Keep on Top isn't available yet; use your desktop's Always on Top. In the Flatpak, the explorer shows the sandbox's own `/usr` and `/etc`. The terminal itself runs on your computer.
 - **Screen readers** can read the terminal's text, but new output isn't announced yet.
 
+## Build from source
+
+You need git and [Rust](https://rustup.rs) on every system. Clone it first:
+
+```sh
+git clone https://github.com/dunkelherzmann/herbs-terminal.git
+cd herbs-terminal
+```
+
+- **macOS:** `xcode-select --install` once, then `macos/scripts/build.sh --install`. An app built on your own Mac opens without a warning.
+- **Linux:** `sh linux/scripts/flatpak.sh --install`, which fetches the Flatpak builder and the GNOME 49 SDK if they're missing. `sh linux/scripts/portable.sh` makes the single file.
+- **Windows:** the Visual Studio Build Tools (C++) and [Inno Setup 6](https://jrsoftware.org/isinfo.php), then:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File windows\scripts\build.ps1 -Install
+  ```
+
 ## Development
 
 ```sh
-cargo build -p herbs-terminal                  # build the app
-cargo test --workspace                         # unit and window tests
-scripts/check.sh mac                           # what's checked before a merge: lints, tests, secrets, advisories
-python3 parity/tests/run.py                    # the feature tests, through the app's test bridge
+# build the app
+cargo build -p herbs-terminal
+# unit and window tests
+cargo test --workspace
+# what's checked before a merge: lints, tests, secrets, advisories
+scripts/check.sh mac
+# the feature tests, through the app's test bridge
+python3 parity/tests/run.py
 ```
 
 The feature tests start private copies of the app that never touch your own settings, logins or clipboard.
@@ -200,7 +208,7 @@ The feature tests start private copies of the app that never touch your own sett
 ## Project layout
 
 ```
-core/            ht-core: SSH, SFTP, the login vault, settings, file operations, shell integration
+core/            ht-core: SSH, SFTP, the vault, settings, files, shell integration
 app/             the window: egui and alacritty_terminal
 macos/scripts/   build.sh, which builds and signs the app bundle
 macos/Assets/    the app icon
@@ -242,18 +250,14 @@ Apps by dunkelherzmann, each for macOS, Linux and Windows unless it says otherwi
 | <img src="https://raw.githubusercontent.com/dunkelherzmann/herbs-contacts-optimizer/main/app/assets/icon-256.png" alt="" width="40" height="40"> | **[Herb's Contacts Optimizer](https://github.com/dunkelherzmann/herbs-contacts-optimizer)** | Cleans up address books: duplicates, merges, repairs and country codes | [Available](https://github.com/dunkelherzmann/herbs-contacts-optimizer/releases/latest) |
 | <img src="https://raw.githubusercontent.com/dunkelherzmann/gallery-syncer/main/app/assets/icon-256.png" alt="" width="40" height="40"> | **[Gallery Syncer](https://github.com/dunkelherzmann/gallery-syncer)** | Moves photos and videos, with their metadata, between a folder, Immich, iCloud Photos, Google Photos and Google Drive | [Available](https://github.com/dunkelherzmann/gallery-syncer/releases/latest) |
 | <img src="https://raw.githubusercontent.com/dunkelherzmann/master-control/main/app/assets/icon.png" alt="" width="40" height="40"> | **[Master Control](https://github.com/dunkelherzmann/master-control)** | Lets AI coding agents see and drive a computer, and watch what an app does | [Available](https://github.com/dunkelherzmann/master-control/releases/latest) |
-| <img src="https://raw.githubusercontent.com/dunkelherzmann/remixer/main/icon/preview/icon-192.png" alt="" width="40" height="40"> | **[Herb's Remixer](https://github.com/dunkelherzmann/remixer)** | Splits, identifies and tags music (Android) | Early work |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/remixer/main/icon/preview/icon-192.png" alt="" width="40" height="40"> | **[Herb's Remixer](https://github.com/dunkelherzmann/remixer)** | Splits, identifies and tags music (Android) | Early&nbsp;work |
 
 ## Credits
 
-| Dependency | Version | License |
-|---|---|---|
-| [egui and eframe](https://github.com/emilk/egui) | 0.37 | MIT or Apache-2.0 |
-| [alacritty_terminal](https://github.com/alacritty/alacritty) | 0.26 | Apache-2.0 |
-| [arboard](https://github.com/1Password/arboard) | 3.7 | MIT or Apache-2.0 |
-| [rfd](https://github.com/PolyMeilex/rfd) | 0.18 | MIT |
-
-The full list is in `Cargo.lock`; third-party notices are in [NOTICES](NOTICES).
+The window is drawn with [egui and eframe](https://github.com/emilk/egui) and the terminal with
+[alacritty_terminal](https://github.com/alacritty/alacritty); [arboard](https://github.com/1Password/arboard) handles
+the clipboard and [rfd](https://github.com/PolyMeilex/rfd) the file dialogs. Each keeps its own licence (MIT or
+Apache-2.0); the full list is in `Cargo.lock`, and third-party notices are in [NOTICES](NOTICES).
 
 MIT licence: use it, change it, share it, for personal or commercial work; keep the copyright and licence notice
 with any copy. See [LICENSE](LICENSE). Copyright © 2026 Herbert Cisneros, developed with AI coding assistance.
