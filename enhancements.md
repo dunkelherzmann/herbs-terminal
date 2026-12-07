@@ -238,3 +238,5 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [x] Mac: check.sh passes (272 tests); the inspector picture shows Mouse reporting and Focus reporting.
   - [x] Linux: build, clippy and every test pass on the ZBook (249 tests).
   - [x] Windows: check.sh passes on the PC (213 tests).
+
+- [x] 2026-12-07: **README in the style of the other apps' pages.** Herbert: "adopt how they styled their pelican-down / README.md and adapt it to our repos so they show in a similar style". A centred header with the icon, badges, a release button, the window picture, a four-part feature table, shortcuts, a Status box and the Herb's apps table; the facts stay this repo's own. (#PR)

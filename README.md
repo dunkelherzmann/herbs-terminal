@@ -1,12 +1,83 @@
-# Herb's Terminal
+<p align="center">
+  <img src="app/assets/icon-256.png" width="128" height="128" alt="Herb's Terminal icon: the text &gt; HT_ in light letters, centred on a black rounded square">
+</p>
 
-Herb's Terminal is a terminal for administrators. It manages local files and remote Linux, macOS and Windows machines over SSH.
+<h1 align="center">Herb's Terminal</h1>
 
-Each tab pairs a shell with a file explorer. When the shell connects to another machine, the explorer follows it to the same host and account, so the shell, files, transfers, text editing and permissions are all in one tab.
+<p align="center">
+  <b>A terminal for administrators, on macOS, Linux and Windows.</b><br>
+  Each tab pairs a shell with a file explorer. When the shell connects to another machine over SSH,<br>
+  the explorer follows it to the same host and account: shell, files, transfers, editing and permissions in one tab.
+</p>
 
-<p align="center"><img src="design/main-window.png" width="520" alt="Herb's Terminal's main window on macOS, with two tabs"></p>
+<p align="center">
+  <img alt="Rust" src="https://img.shields.io/badge/core-Rust-b7410e?style=flat-square&logo=rust">
+  <img alt="macOS · Linux · Windows" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-1f6feb?style=flat-square">
+  <a href="https://github.com/dunkelherzmann/herbs-terminal/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/dunkelherzmann/herbs-terminal?style=flat-square&label=release&color=3a3a3a"></a>
+  <a href="https://github.com/dunkelherzmann/herbs-terminal/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/dunkelherzmann/herbs-terminal/build.yml?branch=main&style=flat-square&label=build"></a>
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-3a3a3a?style=flat-square">
+</p>
 
-It runs on macOS 15 or later (Apple silicon), Windows 10 and 11 (64-bit) and Linux (x86_64, as a Flatpak or a single file), with the same window on all three.
+<p align="center">
+  <a href="https://github.com/dunkelherzmann/herbs-terminal/releases/latest"><img alt="Get the latest release" src="https://img.shields.io/badge/Get%20the%20latest%20release-1f6feb?style=for-the-badge&logo=github&logoColor=white" height="40"></a>
+</p>
+
+<p align="center">
+  <a href="#installing"><b>Install Herb's Terminal</b></a> ·
+  <a href="https://github.com/dunkelherzmann/herbs-terminal/releases">Releases</a> ·
+  <a href="SPECIFICATION.md">Specification</a> ·
+  <a href="#herbs-apps">Herb's apps</a>
+</p>
+
+<br>
+
+<p align="center">
+  <img src="design/main-window.png" alt="Herb's Terminal's main window on macOS: a toolbar of icon buttons, two tabs named web1 and db1, and a shell on web1 listing a site's folder and running a deploy script" width="100%">
+  <br>
+  <sub>The main window on a Mac, with a tab on each of two servers. Linux and Windows show the same window.</sub>
+</p>
+
+<p align="center">
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#installing">Install</a> ·
+  <a href="#before-you-use-it">Before you use it</a> ·
+  <a href="#development">Build</a> ·
+  <a href="#status">Status</a>
+</p>
+
+<br>
+
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <h3>🗂️&nbsp;&nbsp;Explorer</h3>
+      A file explorer beside every shell, with a text editor, that follows the shell over SSH on the same connection.
+    </td>
+    <td width="25%" valign="top">
+      <h3>🖧&nbsp;&nbsp;Many hosts</h3>
+      Type into several terminals at once with MultiExec, or run one command on many machines and see each result.
+    </td>
+    <td width="25%" valign="top">
+      <h3>🔐&nbsp;&nbsp;Login vault</h3>
+      SSH logins, snippets and macros, encrypted with AES-256 under an Administrator Password.
+    </td>
+    <td width="25%" valign="top">
+      <h3>🛡️&nbsp;&nbsp;Administrator</h3>
+      Work on files as root, on this computer or on the host, over SFTP with sudo.
+    </td>
+  </tr>
+</table>
+
+<br>
+
+## How it works
+
+1. **Open a tab:** a shell on this computer, with the explorer showing the same folder.
+2. **Connect:** type `ssh`, or use Connect via SSH or a saved login.
+3. **Follow:** the explorer moves to the same host and account, and reuses the shell's connection, so you log in once.
+4. **Work:** browse, upload, download, edit text and change permissions there, as yourself or as root.
 
 ## Features
 
@@ -23,7 +94,29 @@ It runs on macOS 15 or later (Apple silicon), Windows 10 and 11 (64-bit) and Lin
 - Macros: record what you type with its pauses and play it again, kept in the encrypted vault.
 - Marks to jump between prompts, clickable links, a tab overview, printing, a read-only mode, and shortcuts you can change.
 
-`SPECIFICATION.md` describes how everything works.
+How each part works is in [SPECIFICATION.md](SPECIFICATION.md).
+
+## Keyboard shortcuts
+
+The menus follow macOS Terminal and show each shortcut beside its command. On Linux and Windows most use Ctrl+Shift
+with the same letter (New Tab is Ctrl+Shift+T).
+
+| Keys | Does |
+|---|---|
+| ⌘T, ⌘N | New Tab, New Window |
+| ⇧⌘K | Connect via SSH |
+| ⌘D, ⇧⌘D | Split Vertically, Split Horizontally |
+| ⌥⌘→, ⌥⌘← | Next, previous pane |
+| ⇧⌘M | MultiExec |
+| ⌘F | Search: files in the explorer, text in the scrollback |
+| ⇧⌘T | Undo Close Tab |
+| ⇧⌘O | Tab Overview |
+| ⌘1–⌘8, ⌘9 | Show tab 1–8, the last tab |
+| ⌘S, ⌥⌘S | Export Text As, Screenshot of Visible Screen |
+| ⌘K, ⌥⌘K | Clear to Start, Clear Scrollback |
+| ⌘+, ⌘−, ⌘0 | Bigger, Smaller, Default size |
+| ⌃⌘T | Keep on Top |
+| ⌘, | Settings |
 
 ## Installing
 
@@ -85,8 +178,6 @@ cd herbs-terminal
 - **Linux:** Keep on Top isn't available yet; use your desktop's Always on Top. In the Flatpak, the explorer shows the sandbox's own `/usr` and `/etc`. The terminal itself runs on your computer.
 - **Screen readers** can read the terminal's text, but new output isn't announced yet.
 
-Known problems and what's planned are in [bugs.md](bugs.md) and [enhancements.md](enhancements.md).
-
 ## Development
 
 ```sh
@@ -112,7 +203,40 @@ scripts/         version.sh, check.sh, mutants.sh and release.sh
 dist/            build output (gitignored)
 ```
 
-## Built with
+## Versioning
+
+Versions are `major.minor.patch`. [`VERSION`](VERSION) holds the major and minor number, and the patch number is the count of commits since `VERSION` last changed, so it rises with every push to `main`. `scripts/version.sh` prints the current version, and the build uses it.
+
+## Status
+
+> [!IMPORTANT]
+> - **Works today:** the app on macOS, Linux and Windows, with the explorer that follows SSH, the login vault,
+>   MultiExec, Run Command on Hosts, Administrator mode, split panes, macros and session restore.
+> - **Partly there:** on Windows the explorer follows Connect via SSH and saved logins, not an `ssh` typed into the
+>   terminal; Keep on Top isn't on Linux yet; screen readers read the terminal but aren't told about new output.
+> - **Not yet:** a portable Linux file for systems older than glibc 2.44, and language files.
+
+Herb's Terminal is a testing app, shared publicly so others can benefit from it. It is provided as is: no support is
+promised or given. Known problems and what's planned are tracked in the open: [bugs.md](bugs.md) and
+[enhancements.md](enhancements.md).
+
+---
+
+## Herb's apps
+
+Apps by dunkelherzmann, each for macOS, Linux and Windows unless it says otherwise.
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | App | What it's for | Status |
+|:-:|---|---|---|
+| <img src="app/assets/icon-256.png" alt="" width="40" height="40"> | **Herb's Terminal** | A terminal for administrators: every tab pairs a shell with a file explorer that follows it over SSH | [Available](https://github.com/dunkelherzmann/herbs-terminal/releases/latest) |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/herbs-download-manager/main/app/assets/icon-128.png" alt="" width="40" height="40"> | **[Herb's Download Manager](https://github.com/dunkelherzmann/herbs-download-manager)** | Downloads over many connections and mirrors, with an Android app | [Available](https://github.com/dunkelherzmann/herbs-download-manager/releases/latest) |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/ptz-control/main/linux/res/icons/128.png" alt="" width="40" height="40"> | **[PTZ Control](https://github.com/dunkelherzmann/ptz-control)** | Reads and sets pan, tilt and zoom on ONVIF and Axis cameras | [Available](https://github.com/dunkelherzmann/ptz-control/releases/latest) |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/herbs-contacts-optimizer/main/app/assets/icon-256.png" alt="" width="40" height="40"> | **[Herb's Contacts Optimizer](https://github.com/dunkelherzmann/herbs-contacts-optimizer)** | Cleans up address books: duplicates, merges, repairs and country codes | [Available](https://github.com/dunkelherzmann/herbs-contacts-optimizer/releases/latest) |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/gallery-syncer/main/app/assets/icon-256.png" alt="" width="40" height="40"> | **[Gallery Syncer](https://github.com/dunkelherzmann/gallery-syncer)** | Moves photos and videos, with their metadata, between a folder, Immich, iCloud Photos, Google Photos and Google Drive | [Available](https://github.com/dunkelherzmann/gallery-syncer/releases/latest) |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/master-control/main/app/assets/icon.png" alt="" width="40" height="40"> | **[Master Control](https://github.com/dunkelherzmann/master-control)** | Lets AI coding agents see and drive a computer, and watch what an app does | [Available](https://github.com/dunkelherzmann/master-control/releases/latest) |
+| <img src="https://raw.githubusercontent.com/dunkelherzmann/remixer/main/icon/preview/icon-192.png" alt="" width="40" height="40"> | **[Herb's Remixer](https://github.com/dunkelherzmann/remixer)** | Splits, identifies and tags music (Android) | Early work |
+
+## Credits
 
 | Dependency | Version | License |
 |---|---|---|
@@ -123,16 +247,11 @@ dist/            build output (gitignored)
 
 The full list is in `Cargo.lock`; third-party notices are in [NOTICES](NOTICES).
 
-## Versioning
+MIT licence: use it, change it, share it, for personal or commercial work; keep the copyright and licence notice
+with any copy. See [LICENSE](LICENSE). Copyright © 2026 Herbert Cisneros, developed with AI coding assistance.
+By dunkelherzmann (github.com/dunkelherzmann).
 
-Versions are `major.minor.patch`. [`VERSION`](VERSION) holds the major and minor number, and the patch number is the count of commits since `VERSION` last changed, so it rises with every push to `main`. `scripts/version.sh` prints the current version, and the build uses it.
-
-## License
-
-Herb's Terminal is free and open source under the [MIT License](LICENSE): use it, change it and share it, for personal or commercial work. Keep the copyright and license notice with any copy. Third-party components keep their own licenses.
-
-## Support
-
-Herb's Terminal is a testing app, shared publicly so others can benefit from it. It is provided as is: no support is promised or given.
-
-Copyright © 2026 Herbert Cisneros, developed with AI coding assistance.
+<p align="center">
+  <img src="app/assets/icon-256.png" alt="" width="28"><br>
+  <sub>Herb's Terminal, one of Herb's apps.</sub>
+</p>
