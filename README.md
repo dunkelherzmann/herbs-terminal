@@ -81,18 +81,18 @@
 
 ## Features
 
-- **A file explorer** in the style of Thunar, with a built-in text editor. It follows the shell when you SSH to another host, and reuses that connection, so you log in once.
+- **File explorer:** Thunar-style, with a built-in text editor. It follows the shell when you SSH to another host, and reuses that connection, so you log in once.
 - **MultiExec:** type into several terminals at once, as in MobaXterm.
 - **Run Command on Hosts:** one command on several machines, with each host's result.
-- **A login vault** for SSH logins, encrypted with AES-256 under an Administrator Password, and snippets it can type into the terminal for you.
+- **Login vault:** your SSH logins, encrypted with AES-256 under an Administrator Password, and snippets it can type into the terminal for you.
 - **Administrator mode:** work on files as root, on this Mac or on the host, over SFTP with sudo.
-- **Split panes,** horizontal and vertical, in every tab.
+- **Split panes:** horizontal and vertical, in every tab.
 - **Keep on Top:** keep the app's windows above other apps, full-screen ones included.
 - **Session restore:** after a restart, tabs reopen where you left them.
 - **iTerm2 color presets:** import any `.itermcolors` theme.
-- **Uploads and downloads** with progress, cancel and retry.
+- **Transfers:** uploads and downloads with progress, cancel and retry.
 - **Macros:** record what you type with its pauses and play it again, kept in the encrypted vault.
-- **Marks** to jump between prompts, clickable links, a tab overview, printing, a read-only mode, and shortcuts you can change.
+- **Also:** marks to jump between prompts, clickable links, a tab overview, printing, a read-only mode, and shortcuts you can change.
 
 How each part works is in [SPECIFICATION.md](SPECIFICATION.md).
 
@@ -148,7 +148,8 @@ This also installs the GNOME 49 runtime from Flathub if you don't have it yet. T
 For Windows 10 and 11, 64-bit. The simplest way is the install script. Open PowerShell as administrator (right-click Start ▸ **Terminal (Admin)**) and paste:
 
 ```powershell
-irm https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-windows.ps1 | iex
+$r = 'https://github.com/dunkelherzmann/herbs-terminal'
+irm "$r/releases/latest/download/install-windows.ps1" | iex
 ```
 
 It downloads the latest installer, checks it against the release's `SHA256SUMS.txt` and installs the app for every account in Program Files. SmartScreen doesn't step in, because it only checks files a browser marked as downloaded, and no security setting is changed. Run it again to update. Notes:
