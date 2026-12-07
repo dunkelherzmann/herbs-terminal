@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="#installing"><b>Install Herb's Terminal</b></a> ·
+  <a href="#downloads"><b>Download Herb's Terminal</b></a> ·
   <a href="https://github.com/dunkelherzmann/herbs-terminal/releases">Releases</a> ·
   <a href="SPECIFICATION.md">Specification</a> ·
   <a href="#herbs-apps">Herb's apps</a>
@@ -41,9 +41,9 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#features">Features</a> ·
   <a href="#keyboard-shortcuts">Shortcuts</a> ·
-  <a href="#installing">Install</a> ·
+  <a href="#downloads">Downloads</a> ·
   <a href="#before-you-use-it">Before you use it</a> ·
-  <a href="#development">Build</a> ·
+  <a href="#build-from-source">Build</a> ·
   <a href="#status">Status</a>
 </p>
 
@@ -118,11 +118,13 @@ with the same letter (New Tab is Ctrl+Shift+T).
 | ⌃⌘T | Keep on Top |
 | ⌘, | Settings |
 
-## Installing
+## Downloads
 
-Ready-made files for all three systems are on the [Releases](https://github.com/dunkelherzmann/herbs-terminal/releases) page, with their checksums in `SHA256SUMS.txt`. They aren't signed by Apple or Microsoft, so each system asks once before opening them, as described below. Or build it yourself (further down).
+Ready-made files for all three systems are on the [Releases](https://github.com/dunkelherzmann/herbs-terminal/releases) page, with their checksums in `SHA256SUMS.txt`. They aren't signed by Apple or Microsoft, so each system asks once before opening them, as described below. Or [build it yourself](#build-from-source).
 
-**macOS** (15 or later, Apple silicon): download `Herbs-Terminal-<version>-macOS.zip`, open it, and move **Herb's Terminal** to Applications. macOS refuses it the first time: go to System Settings ▸ Privacy & Security and click **Open Anyway**, or run
+### macOS
+
+For macOS 15 or later on Apple silicon. Download `Herbs-Terminal-<version>-macOS.zip`, open it, and move **Herb's Terminal** to Applications. macOS refuses it the first time: go to System Settings ▸ Privacy & Security and click **Open Anyway**, or run
 
 ```sh
 sudo xattr -cr "/Applications/Herb's Terminal.app"
@@ -130,7 +132,9 @@ sudo xattr -cr "/Applications/Herb's Terminal.app"
 
 It also runs from any other folder, without installing.
 
-**Linux** (x86_64): download `Herbs-Terminal-<version>-linux-x86_64.flatpak`, then run:
+### Linux
+
+For x86_64. Download `Herbs-Terminal-<version>-linux-x86_64.flatpak`, then run:
 
 ```sh
 flatpak install --user Herbs-Terminal-<version>-linux-x86_64.flatpak
@@ -139,7 +143,9 @@ flatpak run org.herbsterminal.app
 
 This also installs the GNOME 49 runtime from Flathub if you don't have it yet. To use it without installing, download `herbs-terminal-<version>-linux-x86_64` and make it executable (`chmod +x`). That file needs a recent system (glibc 2.44, as in Ubuntu 26.10), so use the Flatpak on older ones.
 
-**Windows** (10 or 11, 64-bit): the simplest way is the install script. Open PowerShell as administrator (right-click Start ▸ **Terminal (Admin)**) and paste:
+### Windows
+
+For Windows 10 and 11, 64-bit. The simplest way is the install script. Open PowerShell as administrator (right-click Start ▸ **Terminal (Admin)**) and paste:
 
 ```powershell
 irm https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-windows.ps1 | iex
@@ -152,9 +158,11 @@ It downloads the latest installer, checks it against the release's `SHA256SUMS.t
 
 Or download `Herbs-Terminal-<version>-Windows-Setup.exe` and open it: SmartScreen says "Windows protected your PC", so click **More info**, then **Run anyway**. The zip holds the same installer with the install script beside it. To use it without installing, download `Herbs-Terminal-<version>-Windows-portable.exe` and open it. Settings ▸ Apps removes the installed one.
 
+### Updating
+
 Quit a running copy before you update it. Settings and saved logins are kept. They live in `~/Library/Application Support/HerbsTerminal` on the Mac, `~/.config/herbs-terminal` on Linux (`~/.var/app/org.herbsterminal.app/config/herbs-terminal` for the Flatpak) and `%APPDATA%\HerbsTerminal` on Windows.
 
-### Building it yourself
+## Build from source
 
 You need git and [Rust](https://rustup.rs) on every system. Clone it first:
 
