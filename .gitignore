@@ -1,0 +1,18 @@
+.build/
+dist/
+.DS_Store
+target/
+__pycache__/
+
+# Craft Anything / REA evidence (local paths and machine details; never tracked)
+.investigation/
+
+# Notes for the AI agents working on it; they name machines and accounts.
+CLAUDE.md
+scripts/hosts.env
+
+# The agents' worktrees and settings.
+.claude/
+
+# Written by linux/scripts/flatpak.sh for its build.
+linux/build-version

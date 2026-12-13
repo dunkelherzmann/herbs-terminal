@@ -1,0 +1,367 @@
+//! The file explorer: navigating, selecting, copy and paste, renaming, undo, Find, transfers and remote folders over
+//! the system SFTP server. Everything happens in private temporary folders.
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use common::{picture, remote_path, sftp_server, shared_in, style, temp_dir};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use herbs_terminal::explorer::{Explorer, ExplorerAction};
+use herbs_terminal::theme::Chrome;
+use herbs_terminal::window::Shared;
+
+struct State {
+    shared: Shared,
+    explorer: Explorer,
+    actions: Vec<ExplorerAction>,
+    dark: bool,
+}
+
+/// A small home folder: two folders and two text files.
+fn scene(dir: &Path) {
+    std::fs::create_dir_all(dir.join("Documents")).unwrap();
+    std::fs::create_dir_all(dir.join("projects")).unwrap();
+    std::fs::write(dir.join("notes.txt"), "Hello from Herb's Terminal.\nSecond line.\n").unwrap();
+    std::fs::write(dir.join("readme.md"), "# Read me\nNothing yet.\n").unwrap();
+}
+
+/// A Trash in the test's own folder, the same on every system: items move into `.trash`, and back on Undo.
+struct FolderTrash(std::path::PathBuf);
+
+impl ht_core::fileops::Trash for FolderTrash {
+    fn trash(&self, item: &Path) -> Result<std::path::PathBuf, ht_core::fileops::FileIssue> {
+        let name = item.file_name().ok_or_else(|| ht_core::fileops::FileIssue("no name".into()))?;
+        std::fs::create_dir_all(&self.0).map_err(|e| ht_core::fileops::FileIssue(e.to_string()))?;
+        let to = self.0.join(name);
+        std::fs::rename(item, &to).map_err(|e| ht_core::fileops::FileIssue(e.to_string()))?;
+        Ok(to)
+    }
+}
+
+fn trash_in(dir: &Path) -> Arc<dyn ht_core::fileops::Trash> {
+    Arc::new(FolderTrash(dir.join(".trash")))
+}
+
+fn harness(dir: &Path, explorer: Explorer, dark: bool) -> Harness<'static, State> {
+    let state = State { shared: shared_in(dir), explorer, actions: Vec::new(), dark };
+    let mut harness = Harness::builder()
+        .with_size([826.0, 487.0])
+        .with_pixels_per_point(2.0)
+        .with_step_dt(1.0 / 60.0)
+        .renderer(common::gpu())
+        .build_ui_state(
+            |ui, state: &mut State| {
+                style(ui.ctx(), state.dark);
+                let chrome = Chrome::of(state.dark);
+                let actions = state.explorer.ui(ui, &mut state.shared, &chrome);
+                state.actions.extend(actions);
+            },
+            state,
+        );
+    harness.state_mut().explorer.wait_idle();
+    harness.run();
+    harness
+}
+
+fn local(name: &str) -> (PathBuf, Harness<'static, State>) {
+    let dir = temp_dir(name);
+    scene(&dir);
+    let mut explorer = Explorer::new(dir.display().to_string());
+    explorer.set_trash(trash_in(&dir));
+    let harness = harness(&dir, explorer, true);
+    (dir, harness)
+}
+
+fn names(state: &State) -> Vec<String> {
+    state.explorer.entries().into_iter().map(|(name, _, _)| name).collect()
+}
+
+/// Two clicks in quick succession on the same row.
+fn double_click(harness: &mut Harness<'static, State>, label: &str) {
+    row(harness, label).click();
+    harness.step();
+    row(harness, label).click();
+    harness.run();
+}
+
+/// A row of the file list (the side pane may have a place of the same name).
+fn row<'h>(harness: &'h Harness<'static, State>, name: &'h str) -> egui_kittest::Node<'h> {
+    harness.get_by_role_and_label(egui::accesskit::Role::Row, name)
+}
+
+fn settle(harness: &mut Harness<'static, State>) {
+    harness.state_mut().explorer.wait_idle();
+    harness.run();
+}
+
+#[test]
+fn lists_folders_first_and_navigates() {
+    let (dir, mut harness) = local("navigate");
+    assert_eq!(names(harness.state()), ["Documents", "projects", "notes.txt", "readme.md"]);
+    let entries = harness.state().explorer.entries();
+    assert!(entries[0].1 && !entries[2].1);
+    assert_eq!(entries[2].2, Some(41));
+    harness.get_by_label("Places");
+    harness.get_by_label("Back");
+    harness.get_by_label("File actions");
+    harness.get_by_label("4 items");
+    picture(&mut harness, "explorer-local.png");
+
+    // Double-click a folder, then Back, Forward, Up and the location field's rules.
+    double_click(&mut harness, "projects");
+    settle(&mut harness);
+    assert_eq!(harness.state().explorer.folder(), dir.join("projects").display().to_string());
+    assert!(names(harness.state()).is_empty());
+    harness.get_by_label("This folder is empty.");
+    harness.get_by_label("Back").click();
+    settle(&mut harness);
+    assert_eq!(harness.state().explorer.folder(), dir.display().to_string());
+    harness.get_by_label("Forward").click();
+    settle(&mut harness);
+    assert_eq!(harness.state().explorer.folder(), dir.join("projects").display().to_string());
+    harness.get_by_label("Parent folder").click();
+    settle(&mut harness);
+    assert_eq!(harness.state().explorer.folder(), dir.display().to_string());
+    harness.state_mut().explorer.go("Documents/../projects");
+    settle(&mut harness);
+    assert_eq!(harness.state().explorer.folder(), dir.join("projects").display().to_string());
+    harness.state_mut().explorer.go("~");
+    settle(&mut harness);
+    // The breadcrumb's segments open their folder.
+    std::fs::create_dir_all(dir.join("Documents").join("a").join("b")).unwrap();
+    harness.state_mut().explorer.go(&dir.join("Documents").join("a").join("b").display().to_string());
+    settle(&mut harness);
+    harness.get_by_role_and_label(egui::accesskit::Role::Button, "a").click();
+    settle(&mut harness);
+    assert_eq!(harness.state().explorer.folder(), dir.join("Documents").join("a").display().to_string());
+}
+
+#[test]
+fn open_location_selects_the_path_so_typing_replaces_it() {
+    for dark in [false, true] {
+        let dir = temp_dir(if dark { "location-dark" } else { "location-light" });
+        scene(&dir);
+        let mut harness = harness(&dir, Explorer::new(dir.display().to_string()), dark);
+        harness.get_by_label("Edit location").click();
+        harness.run();
+        harness.get_by_role_and_label(egui::accesskit::Role::TextInput, "Location");
+        picture(&mut harness, if dark { "explorer-location-dark.png" } else { "explorer-location-light.png" });
+        // The whole path is selected: what is typed replaces it.
+        harness.event(egui::Event::Text("projects".into()));
+        harness.key_press(egui::Key::Enter);
+        settle(&mut harness);
+        assert_eq!(harness.state().explorer.folder(), dir.join("projects").display().to_string());
+    }
+}
+
+#[test]
+fn selects_with_command_and_shift_and_filters() {
+    let (_dir, mut harness) = local("select");
+    row(&harness, "Documents").click();
+    harness.run();
+    assert_eq!(harness.state().explorer.selection(), ["Documents"]);
+    row(&harness, "readme.md").click_modifiers(egui::Modifiers::SHIFT);
+    harness.run();
+    assert_eq!(harness.state().explorer.selection(), ["Documents", "projects", "notes.txt", "readme.md"]);
+    row(&harness, "projects").click_modifiers(egui::Modifiers::COMMAND);
+    harness.run();
+    assert_eq!(harness.state().explorer.selection(), ["Documents", "notes.txt", "readme.md"]);
+    harness.get_by_label("3 of 4 items selected");
+
+    harness.state_mut().explorer.select(&["notes.txt"]);
+    harness.run();
+    picture(&mut harness, "explorer-local-selected.png");
+
+    let state = harness.state_mut();
+    state.explorer.set_filter("READ");
+    assert_eq!(names(state), ["readme.md"]);
+    harness.run();
+    harness.get_by_label("Filter by name");
+    picture(&mut harness, "explorer-find.png");
+}
+
+#[test]
+fn copy_paste_rename_trash_and_undo_name_the_action() {
+    let (dir, mut harness) = local("change");
+    let state = harness.state_mut();
+    state.explorer.select(&["notes.txt"]);
+    assert_eq!(state.explorer.run_action("copy", &mut state.shared), "ran");
+    assert_eq!(state.shared.clipboard.files(), [dir.join("notes.txt")]);
+    assert_eq!(state.explorer.run_action("paste", &mut state.shared), "ran");
+    settle(&mut harness);
+    assert!(dir.join("notes copy.txt").exists());
+    assert_eq!(harness.state().explorer.selection(), ["notes copy.txt"]);
+    assert_eq!(harness.state().explorer.undo_titles().0, "Undo Copy");
+
+    harness.state_mut().explorer.rename("notes copy.txt", "later.txt");
+    settle(&mut harness);
+    assert!(dir.join("later.txt").exists() && !dir.join("notes copy.txt").exists());
+    assert_eq!(harness.state().explorer.undo_titles().0, "Undo Rename");
+    let state = harness.state_mut();
+    assert_eq!(state.explorer.run_action("undo", &mut state.shared), "ran");
+    settle(&mut harness);
+    assert!(dir.join("notes copy.txt").exists());
+    assert_eq!(harness.state().explorer.undo_titles().1, "Redo Rename");
+
+    // Cut then paste into a folder moves; Delete moves to the (test's own) Trash and Undo puts it back.
+    let state = harness.state_mut();
+    state.explorer.select(&["readme.md"]);
+    state.explorer.run_action("cut", &mut state.shared);
+    state.explorer.go("projects");
+    settle(&mut harness);
+    let state = harness.state_mut();
+    state.explorer.run_action("paste", &mut state.shared);
+    settle(&mut harness);
+    assert!(dir.join("projects/readme.md").exists() && !dir.join("readme.md").exists());
+    let state = harness.state_mut();
+    state.explorer.select(&["readme.md"]);
+    assert_eq!(state.explorer.run_action("delete", &mut state.shared), "ran");
+    settle(&mut harness);
+    assert!(!dir.join("projects/readme.md").exists());
+    assert_eq!(harness.state().explorer.undo_titles().0, format!("Undo {}", ht_core::fileops::MOVE_TO_TRASH));
+    let state = harness.state_mut();
+    state.explorer.run_action("undo", &mut state.shared);
+    settle(&mut harness);
+    assert!(dir.join("projects/readme.md").exists());
+
+    // New Folder asks for the name, offering "untitled folder"; OK makes it.
+    let state = harness.state_mut();
+    state.explorer.run_action("new-folder", &mut state.shared);
+    harness.run();
+    let (heading, buttons, fields) = harness.state().explorer.bridge_dialog().expect("the name question");
+    assert_eq!((heading.as_str(), buttons, fields), ("New Folder", vec!["OK".to_string(), "Cancel".to_string()], 1));
+    harness.get_by_label("Name");
+    picture(&mut harness, "explorer-new-folder.png");
+    assert!(harness.state_mut().explorer.bridge_answer("OK", &["made here".to_string()]));
+    settle(&mut harness);
+    assert!(dir.join("projects/made here").is_dir());
+}
+
+#[test]
+fn right_click_menus_and_file_actions() {
+    let (_dir, mut harness) = local("menus");
+    row(&harness, "notes.txt").click_secondary();
+    harness.run();
+    for entry in ["Open", "Open in Text Editor", "Rename", "Get Info…", "Copy Path", "Cut", "Copy", ht_core::fileops::MOVE_TO_TRASH] {
+        harness.get_by_label(entry);
+    }
+    picture(&mut harness, "explorer-menu.png");
+    harness.get_by_label("Get Info…").click();
+    harness.run();
+    assert!(matches!(harness.state().actions.as_slice(), [ExplorerAction::GetInfo(_)]));
+
+    harness.get_by_label("File actions").click();
+    harness.run();
+    for entry in ["Upload File/Folder…", "Undo", "Paste", "Select All", "Find"] {
+        harness.get_by_label(entry);
+    }
+    picture(&mut harness, "explorer-file-actions.png");
+    harness.get_by_label("Select All").click();
+    harness.run();
+    assert_eq!(harness.state().explorer.selection().len(), 4);
+}
+
+#[test]
+fn text_files_open_in_the_editor_and_bookmarks_stay() {
+    let (dir, mut harness) = local("open");
+    double_click(&mut harness, "notes.txt");
+    settle(&mut harness);
+    harness.run();
+    let editor = match harness.state_mut().actions.pop() {
+        Some(ExplorerAction::OpenEditor(editor)) => editor,
+        _ => panic!("no editor opened"),
+    };
+    assert_eq!(editor.text(), "Hello from Herb's Terminal.\nSecond line.\n");
+    assert_eq!(editor.location(), dir.join("notes.txt").display().to_string());
+
+    let state = harness.state_mut();
+    state.explorer.go("projects");
+    state.explorer.run_action("bookmark", &mut state.shared);
+    settle(&mut harness);
+    harness.get_by_label("Bookmarks");
+    let again = Explorer::new(dir.display().to_string());
+    drop(again);
+    let saved = std::fs::read_to_string(dir.join(".data/bookmarks.json")).unwrap();
+    assert!(saved.contains("projects"));
+}
+
+#[test]
+fn remote_folders_upload_download_and_paste_as_real_files() {
+    let dir = temp_dir("remote");
+    let host = dir.join("host");
+    let here = dir.join("here");
+    std::fs::create_dir_all(&host).unwrap();
+    std::fs::create_dir_all(&here).unwrap();
+    scene(&host);
+    std::fs::write(here.join("upload.txt"), "up").unwrap();
+    let explorer = Explorer::with_connector("tester@sftp", "tester@sftp:22", remote_path(&host), sftp_server());
+    let mut harness = harness(&dir, explorer, true);
+    assert_eq!(names(harness.state()), ["Documents", "projects", "notes.txt", "readme.md"]);
+    harness.get_by_label("tester@sftp");
+    harness.get_by_label("File System");
+    picture(&mut harness, "explorer-remote.png");
+
+    // Upload, download, a copy on the host, and a rename that Undo reverses.
+    let state = harness.state_mut();
+    state.explorer.upload(vec![here.join("upload.txt")], &remote_path(&host));
+    state.explorer.download(&["notes.txt"], here.clone());
+    settle(&mut harness);
+    assert_eq!(std::fs::read_to_string(host.join("upload.txt")).unwrap(), "up");
+    assert!(here.join("notes.txt").exists());
+    assert!(names(harness.state()).contains(&"upload.txt".to_string()));
+    picture(&mut harness, "explorer-transfers.png");
+    harness.get_by_label("Transfers");
+
+    let state = harness.state_mut();
+    state.explorer.select(&["readme.md"]);
+    state.explorer.run_action("copy", &mut state.shared);
+    state.explorer.run_action("paste", &mut state.shared);
+    settle(&mut harness);
+    assert!(host.join("readme copy.md").exists());
+    harness.state_mut().explorer.rename("readme copy.md", "renamed.md");
+    settle(&mut harness);
+    assert!(host.join("renamed.md").exists());
+    let state = harness.state_mut();
+    state.explorer.run_action("undo", &mut state.shared);
+    settle(&mut harness);
+    assert!(host.join("readme copy.md").exists() && !host.join("renamed.md").exists());
+
+    // Copied on the host, pasted in a local explorer: downloaded as a real file.
+    let state = harness.state_mut();
+    state.explorer.select(&["Documents"]);
+    std::fs::write(host.join("Documents/inside.txt"), "in").unwrap();
+    state.explorer.run_action("copy", &mut state.shared);
+    let mut local = Explorer::new(here.display().to_string());
+    local.wait_idle();
+    local.run_action("paste", &mut state.shared);
+    local.wait_idle();
+    assert_eq!(std::fs::read_to_string(here.join("Documents/inside.txt")).unwrap(), "in");
+
+    // Local files pasted into the host folder upload; deleting there asks first, Cancel being the default.
+    std::fs::write(here.join("second.txt"), "2").unwrap();
+    state.shared.clipboard.set_files(&[here.join("second.txt")]);
+    state.explorer.run_action("paste", &mut state.shared);
+    settle(&mut harness);
+    assert!(host.join("second.txt").exists());
+    let state = harness.state_mut();
+    state.explorer.select(&["second.txt"]);
+    state.explorer.run_action("delete", &mut state.shared);
+    harness.run();
+    harness.get_by_label("Delete “second.txt” permanently?");
+    picture(&mut harness, "explorer-delete.png");
+    harness.state_mut().explorer.confirm(true);
+    settle(&mut harness);
+    assert!(!host.join("second.txt").exists());
+}
+
+#[test]
+fn light_look() {
+    let dir = temp_dir("light");
+    scene(&dir);
+    let mut harness = harness(&dir, Explorer::new(dir.display().to_string()), false);
+    harness.run();
+    picture(&mut harness, "light-explorer.png");
+}
