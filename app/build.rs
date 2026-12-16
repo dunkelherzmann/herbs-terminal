@@ -35,7 +35,7 @@ fn main() {
             resource.set("FileDescription", "Herb's Terminal");
             resource.set("ProductVersion", &version);
             resource.set("FileVersion", &version);
-            resource.set("LegalCopyright", "Copyright (c) 2026 my old name");
+            resource.set("LegalCopyright", "Copyright (c) 2026 dunkelherzmann");
             // winresource writes an apostrophe as \', which the resource compiler keeps as it is: "Herb\'s Terminal".
             let file = std::path::Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("herbs-terminal.rc");
             resource.write_resource_file(&file).expect("the resource file can be written");

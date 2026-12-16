@@ -249,7 +249,7 @@ the clipboard and [rfd](https://github.com/PolyMeilex/rfd) the file dialogs. Eac
 Apache-2.0); the full list is in `Cargo.lock`, and third-party notices are in [NOTICES](NOTICES).
 
 MIT licence: use it, change it, share it, for personal or commercial work; keep the copyright and licence notice
-with any copy. See [LICENSE](LICENSE). Copyright © 2026 my old name, developed with AI coding assistance.
+with any copy. See [LICENSE](LICENSE). Copyright © 2026 dunkelherzmann, developed with AI coding assistance.
 By dunkelherzmann (github.com/dunkelherzmann).
 
 <p align="center">

@@ -22,7 +22,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Linux: the title row is GNOME's sidebar grey with a hairline under it; the Designer passed it (`.investigation/linux/look3/light-main.png`); in the Flatpak 1.0.331.
   - [x] Windows: the same, seen in the PC's pictures; installed as 1.0.327.
 - [x] **The tabs are the same colour as each other and as the title bar above them,** so they don't read as tabs. *Reported 2026-11-27 · Mac, Linux, Windows.*
-  - [x] Mac: each tab on a tile of its own in a strip a shade darker than the title bar (9706007); dunkelherzmann approved the pictures; installed as 1.0.327.
+  - [x] Mac: each tab on a tile of its own in a strip a shade darker than the title bar (9706007); I approved the pictures; installed as 1.0.327.
   - [x] Linux: the same tiles in a strip a shade darker than the title row; the Designer passed it (`.investigation/linux/look3/light-three-tabs.png`); in the Flatpak 1.0.331.
   - [x] Windows: the same, seen in the PC's pictures; installed as 1.0.327.
 - [x] **Chinese, Japanese and Korean text drew as empty boxes** (漢字), in the terminal and in the window's own text: no face in the app had those characters. Each system's own fallback face now comes after the system face (Hiragino and Arial Unicode on the Mac, Noto Sans CJK on Linux, Microsoft YaHei and Malgun Gothic on Windows). *Found in testing 2026-11-28 · Mac, Linux, Windows.*
@@ -48,8 +48,8 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac: feature test E4 passes (2026-11-28, `.investigation/rust/mac-pending.json`).
   - [x] Windows: feature test E4 passes on the PC (2026-11-28, `.investigation/rust/pc-pending.json` there).
 - [x] **Reduce Motion was ignored:** the app's animations ran and the visual bell flashed at full strength whatever the system's setting. The app now reads Reduce Motion (macOS), GNOME's Animations switch, or Windows' animation effects every two seconds; with it on, egui's animations stop and the bell's flash is softer and fades over half a second. Window sizes change at once either way. *Found in testing 2026-11-28 · Mac, Linux, Windows.*
-  - [x] Linux: feature test Y4 (Reduce Motion) passes on the Linux laptop through the bridge's override; the desktop's settings portal answers GNOME's `enable-animations` there (not switched, it's dunkelherzmann's desktop).
-  - [x] Mac: feature test Y4 (both parts) passes through the bridge's override; the system setting itself isn't switched (it's dunkelherzmann's Mac).
+  - [x] Linux: feature test Y4 (Reduce Motion) passes on the Linux laptop through the bridge's override; the desktop's settings portal answers GNOME's `enable-animations` there (not switched, it's my desktop).
+  - [x] Mac: feature test Y4 (both parts) passes through the bridge's override; the system setting itself isn't switched (it's my Mac).
   - [x] Windows: builds on the PC; feature test Y4 (both parts) passes there through the bridge's override, the system setting not switched.
 - [x] **A typed ssh showed the app's own options in the title** while it connected (`ssh -o ControlMaster=auto -o ControlPath=/tmp/herbs-…/cm-%C …`). The title now leaves out the options the app adds and shows the ssh as typed. *Found in testing 2026-11-28 · Mac, Linux.*
   - [x] Linux: unit test `titles_hide_credentials_in_command_lines` passes; seen in the S8 run's title before the fix.
@@ -76,7 +76,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Windows
 - [ ] 2026-11-29 (Linux, found in testing): **Keep on Top is still disabled on Linux** (`app/src/commands.rs` `KEEP_ON_TOP_AVAILABLE` leaves Linux out; the button says "Use the window menu."). The preferences now ask for the app's own GNOME Shell helper where GNOME on Wayland won't keep a window on top, as Herb's DM does (its #78), with Ctrl+Super+T on Linux, since Ubuntu keeps Ctrl+Alt+T for its terminal.
   - [ ] Linux
-- [x] 2026-11-29 (dunkelherzmann): **Dropping files or folders on the terminal types nothing.** Their paths should go in, each between single quotes. On the Mac and Windows the drop arrives without a pointer position (none is sent while another app drags), so the terminal threw it away; on Linux under Wayland the window toolkit doesn't take drops at all. Feature test B5 passed anyway: the test bridge typed the paths itself. Spec §2 Terminal behavior. Fixed: every path is typed between single quotes (double quotes in Command Prompt), as Ptyxis and Hyper do, on the pane it's dropped on, or the focused one when the drop has no position; under Wayland the app takes drops itself. B5 now drops through the window's own drop handling.
+- [x] 2026-11-29: **Dropping files or folders on the terminal types nothing.** Their paths should go in, each between single quotes. On the Mac and Windows the drop arrives without a pointer position (none is sent while another app drags), so the terminal threw it away; on Linux under Wayland the window toolkit doesn't take drops at all. Feature test B5 passed anyway: the test bridge typed the paths itself. Spec §2 Terminal behavior. Fixed: every path is typed between single quotes (double quotes in Command Prompt), as Ptyxis and Hyper do, on the pane it's dropped on, or the focused one when the drop has no position; under Wayland the app takes drops itself. B5 now drops through the window's own drop handling.
   - [x] Mac: unit tests and feature test B5 pass (the bridge hands egui a drop with no pointer, as a drag from Finder arrives); a real drag from Finder wasn't tried, since the Mac was in use.
   - [x] Linux: B5 passes on the Linux laptop; a real drag from Files onto a test copy typed `'/tmp/herbs-parity/real drop/a b.txt' '/tmp/herbs-parity/real drop/plain.txt'`.
   - [x] Windows: B5 passes on the PC; a real drag from Explorer onto an unelevated test copy typed both paths in double quotes (Command Prompt). An elevated copy gets no drops from Explorer at all; that's Windows, not the app.
@@ -135,7 +135,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Windows: unit tests pass on the PC, and the full suite (`.investigation/rust/windows-full-final.json`: S3 and Y1 are broken; L3 works in the release build, the debug build is slow at its encryption).
 - [ ] 2026-11-30 (Linux, found in testing): **Where only a wide font such as DejaVu Sans is installed, the first-use question's two buttons touch** (by 2 points, in the 80 × 24 window). With Ubuntu's, GNOME's or the Noto fonts they stay apart. Low.
   - [ ] Linux
-- [x] 2026-11-30 (dunkelherzmann): **About says Version 0.1.0, whatever the build.** It showed a number in the Rust project file that nobody raises, on every system, and no test looked at it. Every build is now told its version, About and the test copies show that one, a test compares it with the repository's, and a release's files are checked for it. About also has its line saying what the app is.
+- [x] 2026-11-30: **About says Version 0.1.0, whatever the build.** It showed a number in the Rust project file that nobody raises, on every system, and no test looked at it. Every build is now told its version, About and the test copies show that one, a test compares it with the repository's, and a release's files are checked for it. About also has its line saying what the app is.
   - [x] Mac: the installed program is built as 1.1.9; the About unit test fails with the old number (0.1.0) and passes with the build's.
   - [x] Linux: W16 reads 1.1.9 from the portable build and fails when told to expect 0.1.0; the installed Flatpak is built as 1.1.9.
   - [x] Windows: W16 reads 1.1.9 from the portable build, which is the installed file, and fails when told to expect 0.1.0.
@@ -147,7 +147,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Mac
   - [ ] Linux
   - [ ] Windows
-- [x] 2026-12-04 (dunkelherzmann): **The Dock icon turns into egui's logo while the app runs,** in place of `>HT_` (his pictures: the bundle icon before launch, a white four-lobed logo after). eframe gives a window with no icon its own (`load_default_egui_icon`) and sets it as the app's icon through `setApplicationIconImage`; the Mac build gave the main window no icon. It now gets an empty one, which eframe takes as "keep the system's icon".
+- [x] 2026-12-04: **The Dock icon turns into egui's logo while the app runs,** in place of `>HT_` (my pictures: the bundle icon before launch, a white four-lobed logo after). eframe gives a window with no icon its own (`load_default_egui_icon`) and sets it as the app's icon through `setApplicationIconImage`; the Mac build gave the main window no icon. It now gets an empty one, which eframe takes as "keep the system's icon".
   - [x] Mac: a test copy under lldb with a breakpoint on `-[NSApplication setApplicationIconImage:]` hits it once on main's code and never with the fix (`.investigation/rust/dock-icon/lldb-main.txt`, `lldb-fixed.txt`).
   - [x] Linux: not affected (the window carries the app's own icon)
   - [x] Windows: not affected (the window carries the app's own icon)
