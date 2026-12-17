@@ -1,7 +1,7 @@
 # Retired releases
 
-I took these releases off GitHub on 2026-12-17: their files and sources carried my real name in the copyright lines.
-Version 1.1.71 replaced them, published and checked first. It's the same app, credited to `dunkelherzmann`. The
+I took these releases off GitHub on 2026-12-18: their files and sources carried my real name in the copyright lines.
+Version 1.1.81 replaced them, published and checked first. It's the same app, credited to `dunkelherzmann`. The
 latest release is always on the [Releases](https://github.com/dunkelherzmann/herbs-terminal/releases/latest) page.
 
 ## v1.1.9

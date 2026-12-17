@@ -181,5 +181,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
   - [x] Linux
   - [x] Windows
-- [x] 2026-12-17 (Linux, *found while releasing 1.1.71*): **`scripts/release.sh` stopped at the Linux build with "cargo: not found".** A command Master Control runs on the Linux machine now has no `~/.cargo/bin` on its PATH. The script now adds it, as Master Control's own release script does. 1.1.71 was built with that line.
+- [x] 2026-12-17 (Linux, *found while releasing*): **`scripts/release.sh` stopped at the Linux build with "cargo: not found".** A command Master Control runs on the Linux machine now has no `~/.cargo/bin` on its PATH. The script now adds it, as Master Control's own release script does. The release is built with that line.
   - [x] Linux
