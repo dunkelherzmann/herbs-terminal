@@ -247,3 +247,5 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [ ] Mac
   - [ ] Linux
   - [ ] Windows
+
+- [x] 2026-12-17: **Retire the old releases carrying my name; publish the latest version under the new naming convention.** v1.1.9 and v1.1.4 are gone from GitHub; 1.1.71 replaced them, credited to `dunkelherzmann` (`docs/releases-retired.md`).
