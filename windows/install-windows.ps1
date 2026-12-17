@@ -4,8 +4,8 @@
 # Easiest: open PowerShell as administrator (right-click Start > Terminal (Admin)) and paste
 #     irm https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-windows.ps1 | iex
 # From a saved copy, or from the unzipped Herbs-Terminal-<version>-Windows.zip (a downloaded .ps1 needs the bypass):
-#     powershell -ExecutionPolicy Bypass -File install-windows.ps1 [-Installer PATH] [-DesktopShortcut] [-SkipChecksum]
-# It installs the Setup.exe given, the one next to it, or the latest release's, once it matches that release's
+#     powershell -ExecutionPolicy Bypass -File install-windows.ps1 [-Version NUMBER] [-Installer PATH] [-DesktopShortcut] [-SkipChecksum]
+# It installs the Setup.exe given, the requested version, or the latest release, once it matches that release's
 # SHA256SUMS.txt (-SkipChecksum is for a build of your own).
 #
 # NOTE: administrator rights. It installs into Program Files for every account, which needs them; if it isn't
@@ -21,24 +21,25 @@
 # there. The script stops and says so rather than turning it off.
 #
 # Safety: what runs as administrator is put in a folder only administrators can write to and checked there right
-# before it runs. A copy of Herb's Terminal that's open is never closed: the script stops and says so, since its
-# tabs may be at work.
+# before it runs. Save your work first. The script asks the installed app to close and reopens it after updating.
 #
 # Settings, saved logins and the saved session (in %APPDATA%\HerbsTerminal) are kept when updating or uninstalling.
 #
 # Plain ASCII on purpose: Windows PowerShell 5.1 misreads other characters in a file without a byte order mark.
 
 function Install-HerbsTerminal {
-    param([string]$Installer = '', [switch]$DesktopShortcut, [switch]$SkipChecksum)
+    param([string]$Version = '', [string]$Installer = '', [switch]$DesktopShortcut, [switch]$SkipChecksum)
     $ErrorActionPreference = 'Stop'
     $repo = 'dunkelherzmann/herbs-terminal'
     $self = "https://github.com/$repo/releases/latest/download/install-windows.ps1"
     # Windows PowerShell 5.1 on older Windows 10 offers only TLS 1.0 by default, which GitHub refuses.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    if (-not $Installer -and $PSScriptRoot) {
-        $found = Get-ChildItem -Path $PSScriptRoot -Filter 'Herbs-Terminal-*-Windows-Setup.exe' | Sort-Object LastWriteTime | Select-Object -Last 1
-        if ($found) { $Installer = $found.FullName }
+    if ($Version) {
+        if ($Version -cnotmatch '^v?[0-9]+(\.[0-9]+){1,3}\z' -or $Installer) {
+            throw 'Use -Version with a number like 1.1.71 and without -Installer.'
+        }
+        $Version = $Version.TrimStart('v')
     }
     if ($Installer) { $Installer = (Resolve-Path -LiteralPath $Installer).Path }
 
@@ -48,6 +49,7 @@ function Install-HerbsTerminal {
     if (-not $admin) {
         Write-Host 'Administrator rights are needed to install for all accounts; Windows will ask for them.'
         $pass = @()
+        if ($Version) { $pass += "-Version $Version" }
         if ($DesktopShortcut) { $pass += '-DesktopShortcut' }
         if ($SkipChecksum) { $pass += '-SkipChecksum' }
         if ($PSCommandPath) {
@@ -66,7 +68,7 @@ function Install-HerbsTerminal {
         return
     }
 
-    # 2. What stops it: Smart App Control, which blocks unsigned programs, and a copy that's open.
+    # 2. What stops it: Smart App Control, which blocks unsigned programs.
     $sac = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
     if ($sac -eq 1) {
         throw ("Smart App Control is On, and it blocks every program that isn't signed, this one included. Nothing was " +
@@ -74,10 +76,6 @@ function Install-HerbsTerminal {
                "Windows can't turn it back on without a reset.")
     }
     $program = Join-Path $env:ProgramFiles "Herb's Terminal\HerbsTerminal.exe"
-    if (Get-Process HerbsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program }) {
-        throw "Herb's Terminal is open. Quit it (its tabs may be at work), then run this again; nothing was changed."
-    }
-
     # 3. A folder only administrators (and the system) can write to, so nothing running as you can swap the installer
     # between its check and its start.
     $work = Join-Path $env:ProgramData ('HerbsTerminal-install-' + [guid]::NewGuid())
@@ -92,6 +90,7 @@ function Install-HerbsTerminal {
         $release = $null
         if (-not ($Installer -and $SkipChecksum)) {
             $api = "https://api.github.com/repos/$repo/releases/latest"
+            if ($Version) { $api = "https://api.github.com/repos/$repo/releases/tags/v$Version" }
             if ($Installer) {
                 if ((Split-Path $Installer -Leaf) -notmatch '^Herbs-Terminal-(\d+(\.\d+){1,3})-Windows-Setup\.exe$') {
                     throw "Can't tell which release $Installer is from; pass -SkipChecksum for a build of your own."
@@ -105,7 +104,10 @@ function Install-HerbsTerminal {
             $setup = Join-Path $work $name
             Copy-Item -LiteralPath $Installer -Destination $setup
         } else {
-            $asset = $release.assets | Where-Object { $_.name -like 'Herbs-Terminal-*-Windows-Setup.exe' } | Select-Object -First 1
+            if ($release.tag_name -cnotmatch '^v([0-9]+(\.[0-9]+){1,3})\z') { throw 'Unexpected release tag.' }
+            $number = $Matches[1]
+            if ($Version -and $number -ne $Version) { throw "Expected $Version, found $number." }
+            $asset = $release.assets | Where-Object { $_.name -eq "Herbs-Terminal-$number-Windows-Setup.exe" } | Select-Object -First 1
             if (-not $asset) { throw "Release $($release.tag_name) has no Windows installer." }
             $name = $asset.name
             $setup = Join-Path $work $name
@@ -130,6 +132,13 @@ function Install-HerbsTerminal {
 
         # 5. Without the download mark SmartScreen has nothing to check; install silently for every account.
         Unblock-File -LiteralPath $setup
+        $running = @(Get-Process HerbsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program })
+        foreach ($copy in $running) {
+            Write-Host "Asking Herb's Terminal to close..."
+            if (-not $copy.CloseMainWindow() -or -not $copy.WaitForExit(30000)) {
+                throw "Quit Herb's Terminal and try again. Nothing was installed."
+            }
+        }
         $tasks = if ($DesktopShortcut) { '/TASKS=desktopicon' } else { '/TASKS=' }
         Write-Host "Installing $name..."
         $run = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCLOSEAPPLICATIONS', $tasks -Wait -PassThru
@@ -139,6 +148,11 @@ function Install-HerbsTerminal {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
     Write-Host "Installed: $program"
+    if ($running.Count) {
+        Write-Host "Reopening $program"
+        # Let the desktop shell launch the terminal with the user's normal rights.
+        (New-Object -ComObject Shell.Application).ShellExecute($program)
+    }
     Write-Host "Open it from the Start menu (Herb's Terminal). Uninstall it in Settings > Apps > Installed apps."
 }
 

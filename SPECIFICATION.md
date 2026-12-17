@@ -501,6 +501,8 @@ Right-click one or more items and choose **Get Info…** (or press ⌘I). Each G
 
 ## 9. Security summary
 
+- **One-line installs.** Each release includes `install-windows.ps1`, `install-macos.sh` and `install-linux.sh` alongside the packages. The scripts check the latest or selected package against that release's `SHA256SUMS.txt` before asking the installed copy to exit. They keep settings and saved logins and reopen a running copy after updating. Windows uses the all-users installer, macOS replaces the app in Applications (the user's Applications folder if necessary), and Linux installs the Flatpak for the current user.
+
 - **Secrets stay hidden:** passwords never appear in command lines, on screen, in history or in logs, and secrets in a command line are hidden from the title.
 - **Private folders:** the data folder is mode 0700. The SSH socket folder is checked to be a real folder owned by you and closed to everyone else; a symlink placed there by someone else is refused.
 - **Administrator mode uploads:**
