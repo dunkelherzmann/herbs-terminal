@@ -49,10 +49,18 @@ instances() {
 }
 running=$(instances)
 if [ -n "$running" ]; then
-    echo "Asking Herb's Terminal to exit..."
-    for pid in $running; do
-        kill -TERM "$pid" || fail "Could not close process $pid"
-    done
+    # A window close lets the editor offer to save. A signal bypasses that prompt.
+    # Wayland and some sandboxes hide the window or its host PID.
+    if command -v wmctrl >/dev/null; then
+        windows=$(wmctrl -lp 2>/dev/null || :)
+        for pid in $running; do
+            printf '%s\n' "$windows" | while read -r window _ owner _; do
+                [ "$owner" = "$pid" ] || continue
+                wmctrl -ic "$window" || :
+            done
+        done
+    fi
+    echo "Save any changes and quit Herb's Terminal if still open. Waiting up to 30 seconds..."
     tries=30
     remaining=$(instances)
     while [ -n "$remaining" ]; do

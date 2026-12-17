@@ -140,7 +140,7 @@ curl -fsSL https://github.com/dunkelherzmann/herbs-terminal/releases/latest/down
 curl -fsSL https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-linux.sh | sh
 ```
 
-Each script checks the latest package against the release's `SHA256SUMS.txt` before installing. On macOS it uses `/Applications` if writable and `~/Applications` otherwise. Linux installs the Flatpak for your account.
+Each script checks the latest package against the release's `SHA256SUMS.txt` before installing. On macOS it uses `/Applications` if writable and `~/Applications` otherwise. Linux installs the Flatpak for your account. If the desktop blocks automatic closing, quit the app when the script asks.
 
 To choose a release, replace the final `sh` with `sh -s -- --version 1.1.71`, substituting the version you want. On Windows save the script and run `powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Version 1.1.71`.
 
