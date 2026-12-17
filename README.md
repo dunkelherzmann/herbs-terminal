@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <a href="#downloads"><b>Download Herb's Terminal</b></a> ·
+  <a href="#install"><b>Download Herb's Terminal</b></a> ·
   <a href="https://github.com/dunkelherzmann/herbs-terminal/releases">Releases</a> ·
   <a href="SPECIFICATION.md">Specification</a> ·
   <a href="https://github.com/dunkelherzmann">All of Herb's apps</a>
@@ -41,7 +41,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#features">Features</a> ·
   <a href="#keyboard-shortcuts">Shortcuts</a> ·
-  <a href="#downloads">Downloads</a> ·
+  <a href="#install">Downloads</a> ·
   <a href="#before-you-use-it">Before you use it</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="#status">Status</a>
@@ -118,7 +118,33 @@ with the same letter (New Tab is Ctrl+Shift+T).
 | ⌃⌘T | Keep on Top |
 | ⌘, | Settings |
 
-## Downloads
+## Install
+
+Save your work and run the command for your system in another terminal. Updating closes Herb's Terminal and reopens it if it was running.
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-windows.ps1 | iex
+```
+
+**macOS (Apple silicon)**
+
+```sh
+curl -fsSL https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-macos.sh | sh
+```
+
+**Linux (x86_64 with Flatpak)**
+
+```sh
+curl -fsSL https://github.com/dunkelherzmann/herbs-terminal/releases/latest/download/install-linux.sh | sh
+```
+
+Each script checks the latest package against the release's `SHA256SUMS.txt` before installing. On macOS it uses `/Applications` if writable and `~/Applications` otherwise. Linux installs the Flatpak for your account.
+
+To choose a release, replace the final `sh` with `sh -s -- --version 1.1.71`, substituting the version you want. On Windows save the script and run `powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Version 1.1.71`.
+
+### Manual downloads
 
 Ready-made files for all three systems are on the [Releases](https://github.com/dunkelherzmann/herbs-terminal/releases) page, with their checksums in `SHA256SUMS.txt`. They aren't signed by Apple or Microsoft, so each system asks once before opening them, as described below. Or [build it yourself](#build-from-source).
 
@@ -145,14 +171,7 @@ This also installs the GNOME 49 runtime from Flathub if you don't have it yet. T
 
 ### Windows
 
-For Windows 10 and 11, 64-bit. The simplest way is the install script. Open PowerShell as administrator (right-click Start ▸ **Terminal (Admin)**) and paste:
-
-```powershell
-$r = 'https://github.com/dunkelherzmann/herbs-terminal'
-irm "$r/releases/latest/download/install-windows.ps1" | iex
-```
-
-It downloads the latest installer, checks it against the release's `SHA256SUMS.txt` and installs the app for every account in Program Files. SmartScreen doesn't step in, because it only checks files a browser marked as downloaded, and no security setting is changed. Run it again to update. Notes:
+For Windows 10 and 11, 64-bit. The script installs for every account in Program Files. SmartScreen doesn't step in, because it only checks files a browser marked as downloaded, and no security setting is changed. Run it again to update. Notes:
 
 - **Administrator rights are needed.** If you start it without them, Windows asks.
 - **Smart App Control** (Windows 11) blocks every unsigned program. If it's On, the script stops and says so. It doesn't turn it off for you.
@@ -161,7 +180,7 @@ Or download `Herbs-Terminal-<version>-Windows-Setup.exe` and open it: SmartScree
 
 ### Updating
 
-Quit a running copy before you update it. Settings and saved logins are kept. They live in `~/Library/Application Support/HerbsTerminal` on the Mac, `~/.config/herbs-terminal` on Linux (`~/.var/app/org.herbsterminal.app/config/herbs-terminal` for the Flatpak) and `%APPDATA%\HerbsTerminal` on Windows.
+Quit a running copy before a manual update. Settings and saved logins are kept. They live in `~/Library/Application Support/HerbsTerminal` on the Mac, `~/.config/herbs-terminal` on Linux (`~/.var/app/org.herbsterminal.app/config/herbs-terminal` for the Flatpak) and `%APPDATA%\HerbsTerminal` on Windows.
 
 ## Before you use it
 

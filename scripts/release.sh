@@ -47,7 +47,7 @@ says "dist/Herb's Terminal.app/Contents/MacOS/herbs-terminal"
 says "$OUT/herbs-terminal-$VERSION-linux-x86_64"
 says "$OUT/Herbs-Terminal-$VERSION-Windows-portable.exe"
 mc-exec "$LINUX" "grep -a -q -F 'app-version:$VERSION;' ~/$CLONE/linux/build/app/files/bin/herbs-terminal" || { echo "the Flatpak's program doesn't say it's $VERSION" >&2; exit 1; }
-cp windows/install-windows.ps1 "$OUT/"
+cp macos/install-macos.sh linux/install-linux.sh windows/install-windows.ps1 "$OUT/"
 (cd "$OUT" && shasum -a 256 * >SHA256SUMS.txt)
 git tag -f -a "v$VERSION" -m "Herb's Terminal $VERSION" "$COMMIT"
 ls -l "$OUT"
