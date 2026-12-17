@@ -249,3 +249,7 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [ ] Windows
 
 - [x] 2026-12-17: **Retire the old releases carrying my name; publish the latest version under the new naming convention.** v1.1.9 and v1.1.4 are gone from GitHub; 1.1.71 replaced them, credited to `dunkelherzmann` (`docs/releases-retired.md`).
+- [x] 2026-12-17 (Mac, Linux, Windows): **One-line installers.** "Along with providing the installation files themselves as releases, can you add the following approach for all windows apps? irm https://github.com/dunkelherzmann/herbs-download-manager/releases/latest/download/install-windows.ps1 | iex. Also, can you create a macos and linux equivalent single-liner installer that gets the binary from our github repo and installs a local copy just like the irm / iex windows approach does?"
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows
