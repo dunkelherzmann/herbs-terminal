@@ -242,3 +242,8 @@ A box is ticked once the change has shipped. A request that covers several syste
 - [x] 2026-12-07: **README in the style of the other apps' pages.** "adopt how they styled their pelican-down / README.md and adapt it to our repos so they show in a similar style". A centred header with the icon, badges, a release button, the window picture, a four-part feature table, shortcuts, a Status box and a link back to all of Herb's apps; the facts stay this repo's own. (#22)
 - [x] 2026-12-07: **A link back to all of Herb's apps instead of the apps table.** "add a "go back to homepage" or similar link instead of linking to all other apps in each repo and use the repo cards in my main page's readme instead". The README links to github.com/dunkelherzmann, where the table now lives. (#22)
 - [x] 2026-12-17: **Write in my voice.** Use first person in trackers and other text I write. Use `dunkelherzmann` wherever I need to identify myself.
+
+- [ ] 2026-12-17 **Update itself from GitHub.** "make immich2 capable of checking for updates on my github profile and to update itself using the latest newest release available on my github", then "in fact, this request applies to all of our apps". Immich² first, then this app, with the wording and steps of Herb's Download Manager's Check for Updates.
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows
