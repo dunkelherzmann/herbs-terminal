@@ -30,7 +30,7 @@ mkdir -p "$OUT" .build
 macos/scripts/build.sh
 ditto -c -k --keepParent "dist/Herb's Terminal.app" "$OUT/Herbs-Terminal-$VERSION-macOS.zip"
 checkout="git fetch -q origin main && git switch -q --detach $COMMIT && git status --porcelain --untracked-files=no"
-mc-exec "$LINUX" --timeout 3500 "cd ~/$CLONE && $checkout && sh linux/scripts/flatpak.sh && sh linux/scripts/portable.sh && git switch -q -C main $COMMIT" >.build/release-linux.log 2>&1
+mc-exec "$LINUX" --timeout 3500 "export PATH=\$HOME/.cargo/bin:\$PATH; cd ~/$CLONE && $checkout && sh linux/scripts/flatpak.sh && sh linux/scripts/portable.sh && git switch -q -C main $COMMIT" >.build/release-linux.log 2>&1
 WCLONE="%USERPROFILE%\\$(printf %s "$CLONE" | tr / '\\')"
 mc-exec "$WINDOWS" --timeout 3500 "cd /d $WCLONE && $checkout && powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $WCLONE\\windows\\scripts\\build.ps1 < nul && git switch -q -C main $COMMIT" >.build/release-windows.log 2>&1
 LHOME="$(mc-exec "$LINUX" 'echo $HOME')" WHOME="$(mc-exec "$WINDOWS" 'echo %USERPROFILE%' | tr -d '\r\n')"
