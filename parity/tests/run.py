@@ -11,7 +11,7 @@ error lines in its log are printed as notes.
 
 `report.py` turns the results into parity/results/<platform>.md.
 """
-import argparse, json, os, signal, sys, time, traceback
+import argparse, json, os, signal, subprocess, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bridge, mac_desktop, suite
 
@@ -44,9 +44,12 @@ def main():
     results = []
     watcher = None if args.no_observe else observer_for(args.platform, os.path.dirname(out))
     desktop = watchable_desktop(args.platform, args.no_desktop)
+    accessibility_was = linux_accessibility(True)
     try:
         run_all(app, only, watcher, previous, results, out, args.platform)
     finally:
+        if accessibility_was is False:
+            linux_accessibility(False)
         if desktop:
             why = mac_desktop.remove(desktop["space"])
             print(f"DESKTOP    removed desktop {desktop['number']}" if not why else f"WARNING    couldn't remove desktop "
@@ -94,6 +97,25 @@ def run_all(app, only, watcher, previous, results, out, platform):
             with open(out, "w", encoding="utf-8") as f:
                 json.dump({"platform": platform, "run": time.strftime("%Y-%m-%d %H:%M"), "results": previous + results},
                           f, indent=1, ensure_ascii=False)
+
+A11Y_STATUS = ["gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus", "--method"]
+
+
+def linux_accessibility(on):
+    """Linux: AccessKit joins the AT-SPI bus only while the desktop's accessibility is on (org.a11y.Status
+    IsEnabled), as when a screen reader runs; the tree tests need it. Sets it and returns what it was, so the run
+    puts it back; None elsewhere or when the bus can't be asked."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        was = subprocess.run(A11Y_STATUS + ["org.freedesktop.DBus.Properties.Get", "org.a11y.Status", "IsEnabled"],
+                             capture_output=True, text=True, timeout=10).stdout
+        subprocess.run(A11Y_STATUS + ["org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled",
+                                      f"<{'true' if on else 'false'}>"], capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return "true" in was if was else None
+
 
 def observer_for(platform, results):
     """The background watch (master-control skill) on Linux and Windows: crashes, hangs, writes outside the test
