@@ -1,2 +1,0 @@
-- [x] 2026-12-18 (Mac): **release.sh --publish pushed the tag with git push, which the local trunk setup refuses.** It now lets GitHub make the tag at the built commit, as Herb's Download Manager's does. The version moves to 1.2, past the 1.1.81 and 1.1.54 copies already installed, since the recreated history counts fewer commits.
-  - [x] Mac
