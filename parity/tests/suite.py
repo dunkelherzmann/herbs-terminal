@@ -838,13 +838,16 @@ def _(c):
                 return sum(1 for px, py in points if (lambda q: q[2] - q[0] > 80)(picture.pixel(min(px, picture.width - 1), min(py, picture.height - 1))))
             top_edge = count(middle)
             found.append((top_edge + count(sides), top_edge))
+        border.seen = (f"picture {picture.width}x{picture.height}, window {window_rect(nodes)}, terminals "
+                       f"{[n['rect'] for n in nodes if n.get('identifier') == 'terminal']}, top "
+                       f"{[(n.get('depth'), n['role'], n.get('rect')) for n in nodes if n.get('depth', 0) <= 2][:8]}")
         return found
     # The outline covers the divider between the panes, so the other pane's edge has that one side of it.
     alone = border("P5-one-pane")
     c.expect(len(alone) == 1 and alone[0][0] < 20, f"a pane alone is outlined: {alone}")
     c.command("split-vertical", settle=1.5)
     right = border("P5-right")
-    c.expect(len(right) == 2 and right[1][0] > 60 and right[1][1] > 20 and right[0][1] * 3 < right[1][1], f"the new pane at the right isn't the one outlined: {right}")
+    c.expect(len(right) == 2 and right[1][0] > 60 and right[1][1] > 20 and right[0][1] * 3 < right[1][1], f"the new pane at the right isn't the one outlined: {right} ({border.seen})")
     c.command("previous-pane", settle=1)
     left = border("P5-left")
     c.expect(left[0][0] > 60 and left[0][1] > 20 and left[1][1] * 3 < left[0][1], f"the outline didn't move with the focus: {left}")
