@@ -1177,9 +1177,18 @@ def _(c):
                                    f" cells 4 and 6 hold {g.ink(g.cell(3, 3))} and {g.ink(g.cell(5, 3))} pixels)")
     above = g.ink(g.cell(0, 2, 4))
     c.expect(not above, f"the wide characters are drawn up into the row above them ({above} pixels)")
+    below = g.ink(g.cell(0, 4, 4))
+    c.expect(not below, f"the wide characters are drawn down into the row below them ({below} pixels)")
+    # The spec's rule: they stand on the line of the letters beside them. Their lowest ink meets the lowest ink of
+    # "abcd" (no descenders), give or take what a CJK face's ideographs dip below its line (their em box reaches
+    # about 0.12-0.2 em under it: 4 of 24 pixels with Microsoft YaHei beside Consolas). Where in the row that line
+    # is depends on the letters' face (Consolas stands high, leaving room for descenders).
     ink = [i for i, row in enumerate(g.cell(0, 3, 4)) if any(g.inked(q) for q in row)]
-    middle = (ink[0] + ink[-1]) / 2 / g.h
-    c.expect(0.4 <= middle <= 0.65, f"the wide characters sit {'high' if middle < 0.4 else 'low'} in their row (their middle is at {middle:.2f} of its height)")
+    letters = [i for i, row in enumerate(g.cell(0, 5, 4)) if any(g.inked(q) for q in row)]
+    c.expect(ink and letters, "the wide characters or the letters left no ink")
+    off = ink[-1] - letters[-1]
+    c.expect(-max(2, 0.08 * g.h) <= off <= max(2, 0.2 * g.h), f"the wide characters don't stand on the letters' line: their foot is {off} pixels "
+                                             f"{'below' if off > 0 else 'above'} it (a row is {g.h:.0f} pixels)")
 
 
 def mouse(c, kind, column, row, **extra):
