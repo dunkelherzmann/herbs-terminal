@@ -113,6 +113,15 @@ class ExitCode(unittest.TestCase):
             raise ValueError("boom")
         self.assertEqual(self.run_main({"A1": [("errs", errs)]}), 1)
 
+    def test_not_part_of_this_system_exits_0(self):
+        # A feature this system doesn't have by design (n/a) is no fault; one left unchecked ('unverified') is.
+        def elsewhere(c):
+            raise suite.Outcome("n/a", "a macOS feature")
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)], "A2": [("elsewhere", elsewhere)]}), 0)
+
+    def test_unverified_exits_1(self):
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)], "A2": [("checked by hand", "needs a person")]}), 1)
+
     def test_a_run_that_tests_nothing_exits_1(self):
         self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)]}, only="Z9"), 1)
 

@@ -1,6 +1,7 @@
 """Linux: the test copy's windows as AT-SPI shows them to screen readers, printed as JSON in the shape uia.ps1 gives
-on Windows: role, identifier, name, hover text (help), enabled, toggle state, selected state, and for the terminal
-its text.
+on Windows: role, identifier, name, hover text (help), enabled, toggle state, selected state, place (rect: x, y,
+width, height from the top left of its window, as the app's pointer and pictures count), and for the terminal its
+text.
 
   python3 atspi.py PID [--press IDENTIFIER] [--find TEXT]
 
@@ -19,7 +20,8 @@ from gi.repository import Atspi
 # AT-SPI's role names, as UI Automation's control types the tests compare against.
 ROLES = {"push button": "Button", "button": "Button", "toggle button": "Button", "page tab": "TabItem",
          "page tab list": "Tab", "check box": "CheckBox", "terminal": "Terminal", "label": "Text",
-         "text": "Edit", "entry": "Edit", "list item": "ListItem", "heading": "Text", "menu item": "MenuItem"}
+         "text": "Edit", "entry": "Edit", "list item": "ListItem", "heading": "Text", "menu item": "MenuItem",
+         "frame": "Window", "window": "Window", "dialog": "Window"}
 
 
 def descendants(pid):
@@ -91,6 +93,12 @@ def describe(node, depth):
         identifier = ""
     if identifier:
         item["identifier"] = identifier
+    try:
+        box = node.get_extents(Atspi.CoordType.WINDOW)
+        if box.width > 0 and box.height > 0:
+            item["rect"] = [box.x, box.y, box.width, box.height]
+    except Exception:
+        pass
     description = node.get_description()
     if description:
         item["help"] = description

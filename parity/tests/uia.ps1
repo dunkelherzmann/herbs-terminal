@@ -1,6 +1,7 @@
 # Feature tests on Windows: reads the test copy's windows through UI Automation, the way a screen reader does, and
 # prints them as JSON. Each element: control type, identifier, name, hover text, shortcut, enabled, toggle state,
-# selected state, and for the terminal the text its Text pattern gives (and the text at its caret's line).
+# selected state, its place (rect: x, y, width, height in points from the top left of its window's drawing area, as
+# the app's pointer and pictures count; a window's rect is that area), and for the terminal the text its Text pattern gives (and the text at its caret's line).
 #
 #   uia.ps1 -ProcessId <pid> [-Press <identifier>] [-Find <text>]
 #
@@ -23,6 +24,19 @@ public static class UiaTestWindows {
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr data);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    struct Point { public int X, Y; }
+    struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref Point point);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+    // The window's drawing area (the part the app draws, under the system's title bar) on the screen, in pixels,
+    // and its pixels per point: x, y, width, height, scale.
+    public static double[] Client(IntPtr hwnd) {
+        var origin = new Point(); ClientToScreen(hwnd, ref origin);
+        Rect size; GetClientRect(hwnd, out size);
+        uint dpi = GetDpiForWindow(hwnd);
+        return new double[] { origin.X, origin.Y, size.Right - size.Left, size.Bottom - size.Top, dpi == 0 ? 1.0 : dpi / 96.0 };
+    }
     public static IntPtr[] Of(uint process) {
         var found = new List<IntPtr>();
         EnumWindows((hwnd, data) => { uint pid; GetWindowThreadProcessId(hwnd, out pid); if (pid == process && IsWindowVisible(hwnd)) found.Add(hwnd); return true; }, IntPtr.Zero);
@@ -105,7 +119,7 @@ if ($Press) {
 
 $descriptions = [UiaDescriptions]::Of($handles)
 $nodes = New-Object System.Collections.Generic.List[object]
-function Walk($element, [int]$depth) {
+function Walk($element, [int]$depth, $client) {
     if ($depth -gt 30 -or $nodes.Count -ge 3000) { return }
     $current = $element.Current
     $node = [ordered]@{ role = ($current.ControlType.ProgrammaticName -replace '^ControlType\.', ''); depth = $depth }
@@ -115,6 +129,14 @@ function Walk($element, [int]$depth) {
     if ($current.AutomationId -and $descriptions.ContainsKey($current.AutomationId)) { $node.help = $descriptions[$current.AutomationId] }
     if ($current.AcceleratorKey) { $node.shortcut = $current.AcceleratorKey }
     $node.enabled = [bool]$current.IsEnabled
+    if ($depth -eq 0) {
+        $node.rect = @(0, 0, ($client[2] / $client[4]), ($client[3] / $client[4]))
+    } else {
+        $box = $current.BoundingRectangle
+        if (-not $box.IsEmpty -and $box.Width -gt 0) {
+            $node.rect = @((($box.X - $client[0]) / $client[4]), (($box.Y - $client[1]) / $client[4]), ($box.Width / $client[4]), ($box.Height / $client[4]))
+        }
+    }
     $toggle = Pattern $element ([System.Windows.Automation.TogglePattern]::Pattern)
     if ($toggle) { $node.toggle = [string]$toggle.Current.ToggleState }
     $select = Pattern $element ([System.Windows.Automation.SelectionItemPattern]::Pattern)
@@ -148,10 +170,10 @@ function Walk($element, [int]$depth) {
     $nodes.Add($node)
     $child = $walker.GetFirstChild($element)
     while ($child) {
-        Walk $child ($depth + 1)
+        Walk $child ($depth + 1) $client
         $child = $walker.GetNextSibling($child)
     }
 }
-foreach ($window in $windows) { Walk $window 0 }
+for ($i = 0; $i -lt $windows.Count; $i++) { Walk $windows[$i] 0 ([UiaTestWindows]::Client($handles[$i])) }
 $array = [object[]]$nodes.ToArray()
 if ($array.Length -eq 0) { "[]" } else { ConvertTo-Json -InputObject $array -Depth 4 -Compress }

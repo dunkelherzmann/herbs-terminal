@@ -55,11 +55,12 @@ def main():
         watcher.close()
     print("results:", out)
     # A caller such as `mctl test` reads only the exit code: a run that tested nothing, or found any test not
-    # working, fails. Results kept from an earlier run (--only) aren't judged again.
+    # working, fails; a feature this system hasn't got by design (n/a) is no fault. Results kept from an earlier run
+    # (--only) aren't judged again.
     if not results:
         print("FAILED     no test ran", flush=True)
         return 1
-    return 1 if any(r["status"] != "works" for r in results) else 0
+    return 1 if any(r["status"] not in ("works", "n/a") for r in results) else 0
 
 def watchable_desktop(platform, skip):
     """On the Mac, a Mission Control desktop for this run that the person at the Mac can switch to and watch."""

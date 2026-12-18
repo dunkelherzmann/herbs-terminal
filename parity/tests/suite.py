@@ -217,16 +217,19 @@ class Context:
         return nodes
 
     def picture(self, name, window="main"):
-        """The window as it draws itself: {name}.png in the run's pictures folder, read as a Picture. The other
-        windows of a test copy that isn't in front are taken from the screen, through Master Control."""
+        """The window as it draws itself: {name}.png in the run's pictures folder, read as a Picture. `window` is
+        "main" or one the bridge's `picture` names ("settings", "logins"); on the Mac a window number (mac_desktop)
+        takes that window from the screen through Master Control, for a test copy that isn't in front."""
         import png
         folder = os.environ.get("HERBS_TEST_PICTURES") or os.path.join(self.app.home, "pictures")
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, name + ".png")
         if os.path.exists(path):
             os.remove(path)
-        if window == "main":
-            self.bridge.call("picture", window="main", path=path)
+        if not str(window).isdigit():
+            # The app draws its own picture of the main window, and of Settings, Manage Logins and the other
+            # windows it opens by name (the bridge's `picture`).
+            self.bridge.call("picture", window=window, path=path)
             deadline = time.time() + 8
             while time.time() < deadline and not os.path.exists(path):
                 time.sleep(0.1)
@@ -412,7 +415,6 @@ def _(c):
 
 @test("W2", "The Connect button is highlighted while connected, and its details disconnect")
 def _(c):
-    c.mac_reads("checked as S10")
     account = ssh_account() or c.unverified(NEEDS_SSH)
     def button():
         nodes = c.uia(need=("toolbar.connect",))
@@ -582,8 +584,10 @@ def _(c):
     c.expect(shown == wanted if wanted else shown.startswith(base + "."), f"About says version {shown!r}, expected {wanted or base + '.x'}")
 
 def window_rect(nodes):
-    windows = [n for n in nodes if n["role"] == "AXWindow" and n.get("rect")]
-    main = next((n for n in windows if n.get("name") == "Herb's Terminal"), None)
+    # The Mac names the main window after the app; on Linux and Windows a window is named after its title, and the
+    # main window is the first one read.
+    windows = [n for n in nodes if n["role"] in ("AXWindow", "Window") and n.get("depth", 0) == 0 and n.get("rect")]
+    main = next((n for n in windows if n.get("name") == "Herb's Terminal"), None if sys.platform == "darwin" else (windows or [None])[0])
     if main is None:
         raise Outcome("broken", f"the accessibility tree has no main window (it has {len(nodes)} elements, windows {[w.get('name') for w in windows]})")
     return main["rect"]
@@ -598,7 +602,6 @@ def on_window(nodes, node):
 
 @test("W17", "Every control shows its hover text under the pointer, also in the background")
 def _(c):
-    c.mac_reads("checked by hand: the bridge doesn't report hover texts")
     c.command("new-tab", settle=1.5)
     def hover(wanted, prefix):
         nodes = c.uia(need=wanted)
@@ -810,7 +813,6 @@ def _(c):
 
 @test("P5", "The focused pane is outlined, and only that one; Zoom and Find act on it")
 def _(c):
-    c.mac_reads("visual: shown in the window's picture, not reported by the bridge")
     def border(name):
         """For each terminal, left to right: how much of its edge is drawn in one strong color."""
         nodes = c.uia(need=("terminal",))
@@ -1102,7 +1104,6 @@ class Grid:
 
 @test("B14", "Colors and styles, read from the window's picture: 16, 256 and full color, bold, underline, inverse, strike-through")
 def _(c):
-    c.mac_reads("visual: needs a person to look at the window")
     esc = "\\033["
     truecolor = [(12, 200, 99), (250, 40, 180), (30, 60, 240)]
     g = Grid(c, "B14-colors", [
@@ -1134,7 +1135,6 @@ def _(c):
 
 @test("B14", "Italic text leans")
 def _(c):
-    c.mac_reads("visual: needs a person to look at the window")
     g = Grid(c, "B14-italic", ["", "HHHH", "\\033[3mHHHH\\033[0m"])
     def lean(row):
         """How far the left stem's top is to the right of its foot, in pixels."""
@@ -1148,7 +1148,6 @@ def _(c):
 
 @test("B14", "Wide characters fill two columns, in line with the text beside them")
 def _(c):
-    c.mac_reads("visual: needs a person to look at the window")
     g = Grid(c, "B14-wide", ["", "", "\u6f22\u5b57|", "", "abcd|", ""])
     first, second = g.cell(0, 3, 2), g.cell(2, 3, 2)
     c.expect(g.ink(first) > 20 and g.ink(second) > 20 and first != second, "the wide characters are missing or drawn alike (boxes)")
@@ -1609,18 +1608,50 @@ def _(c):
     c.expect("Test Sunset" not in (p.need("Color preset").get("options") or []), "Test Sunset is still listed after Remove")
     p.finish()
 
-@test("R12", "Light and dark for the whole app: the window, a question, Settings and Manage Logins; System follows this Mac")
+def system_is_dark(c):
+    """Whether the system asks apps for dark mode: the Mac's AppleInterfaceStyle, the desktop's settings portal on
+    Linux (color-scheme 1 is dark), Windows' AppsUseLightTheme."""
+    if c.system == "mac":
+        return subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True).stdout.strip() == "Dark"
+    if c.system == "linux":
+        out = subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop", "--object-path",
+                              "/org/freedesktop/portal/desktop", "--method", "org.freedesktop.portal.Settings.Read",
+                              "org.freedesktop.appearance", "color-scheme"], capture_output=True, text=True).stdout
+        return bool(re.search(r"uint32 1\b", out))
+    out = subprocess.run(["reg", "query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "/v",
+                          "AppsUseLightTheme"], capture_output=True, text=True).stdout
+    return bool(re.search(r"AppsUseLightTheme\s+REG_DWORD\s+0x0\b", out))
+
+def question_brightness(c, p, heading):
+    """How bright the question over the window is, in a strip of it just above its heading (not the dimmed window
+    around it)."""
+    if c.system == "mac":
+        # The question starts 60 points from the top, in the middle: a strip of it above its text.
+        scale = p.width / 826
+        box = p.box(p.width / 2 - 150 * scale, 64 * scale, 300 * scale, 6 * scale)
+    else:
+        nodes = c.uia()
+        title = next((n for n in nodes if heading in n.get("name", "") and n.get("rect") and n.get("depth", 0) > 0), None)
+        c.expect(title, f"the accessibility tree has no {heading!r} heading with a place")
+        scale = p.width / window_rect(nodes)[2]
+        x, y, w, h = on_window(nodes, title)
+        box = p.box(x * scale, (y - 6) * scale, min(w, 300) * scale, 4 * scale)
+    pixels = [sum(q) / 3 for row in box for q in row]
+    return sum(pixels) / len(pixels)
+
+@test("R12", "Light and dark for the whole app: the window, a question, Settings and Manage Logins; System follows the system's mode")
 def _(c):
-    c.mac_reads("visual: needs pictures in light and dark mode")
-    import mac_desktop
-    dark_mac = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True).stdout.strip() == "Dark"
+    dark_system = system_is_dark(c)
+    mac = c.system == "mac"
+    if mac:
+        import mac_desktop
     seen = {}
     for scheme in ("Light", "Dark", "System"):
         if seen:
             c.relaunch(lambda data: [os.remove(os.path.join(data, f)) for f in os.listdir(data) if f.startswith("logins.sqlite3")])
-        before = mac_desktop.windows(c.app.process.pid)
+        before = mac_desktop.windows(c.app.process.pid) if mac else None
         c.bridge.call("settings-page", page="Colors")
-        number = c.new_window_number(before)
+        number = c.new_window_number(before) if mac else "settings"
         c.bridge.call("settings-set", page="Colors", label="Color scheme", value=scheme)
         time.sleep(1.5)
         seen[scheme, "Settings"] = c.picture(f"R12-{scheme}-settings", window=number).brightness()
@@ -1630,29 +1661,26 @@ def _(c):
         c.command("toggle-explorer", settle=2)
         seen[scheme, "the explorer"] = c.picture(f"R12-{scheme}-explorer").brightness()
         c.command("toggle-explorer", settle=1)
-        # The sheet over the window is compared in its own area, not with the dimmed window around it.
         c.command("connect", settle=1.5)
         c.until(lambda s: has_dialog(s, "Create an Administrator Password"), "expected the Administrator Password question")
-        p = c.picture(f"R12-{scheme}-question")
-        # The question starts 60 points from the top, in the middle: a strip of it above its text.
-        scale = p.width / 826
-        pixels = [sum(q) / 3 for row in p.box(p.width / 2 - 150 * scale, 64 * scale, 300 * scale, 6 * scale) for q in row]
-        seen[scheme, "a question"] = sum(pixels) / len(pixels)
+        seen[scheme, "a question"] = question_brightness(c, c.picture(f"R12-{scheme}-question"), "Create an Administrator Password")
         c.answer("Not Now", heading="Create an Administrator Password")
-        open_logins_window = mac_desktop.windows(c.app.process.pid)
+        open_logins_window = mac_desktop.windows(c.app.process.pid) if mac else None
         c.command("manage-logins", settle=1.5)
         s = c.state()
         if s.get("dialogs"):
             c.answer("Store as Plain Text", heading=s["dialogs"][0]["heading"])
             c.answer("Store as Plain Text", heading="Store saved logins as plain text?")
-        seen[scheme, "Manage Logins"] = c.picture(f"R12-{scheme}-logins", window=c.new_window_number(open_logins_window)).brightness()
+        logins = c.new_window_number(open_logins_window) if mac else "logins"
+        seen[scheme, "Manage Logins"] = c.picture(f"R12-{scheme}-logins", window=logins).brightness()
     parts = sorted({part for _, part in seen})
-    c.notes.append("brightness: " + ", ".join(f"{part} {seen['Light', part]:.0f}/{seen['Dark', part]:.0f}/{seen['System', part]:.0f}" for part in parts))
+    c.notes.append("brightness: " + ", ".join(f"{part} {seen['Light', part]:.0f}/{seen['Dark', part]:.0f}/{seen['System', part]:.0f}" for part in parts)
+                   + f"; the system is {'dark' if dark_system else 'light'}")
     for part in parts:
         c.expect(seen["Light", part] > 170, f"{part} isn't light in the Light scheme ({seen['Light', part]:.0f} of 255)")
         c.expect(seen["Dark", part] < 100, f"{part} isn't dark in the Dark scheme ({seen['Dark', part]:.0f} of 255)")
-        wanted = seen["Dark" if dark_mac else "Light", part]
-        c.expect(abs(seen["System", part] - wanted) < 12, f"{part} doesn't follow this Mac's {'dark' if dark_mac else 'light'} mode in the System scheme")
+        wanted = seen["Dark" if dark_system else "Light", part]
+        c.expect(abs(seen["System", part] - wanted) < 12, f"{part} doesn't follow the system's {'dark' if dark_system else 'light'} mode in the System scheme")
 
 # ---------------------------------------------------------------- S: SSH
 
@@ -1799,49 +1827,51 @@ if sys.platform != "win32":
         typed_ssh_login(c, account, f"ssh {no_key_login(account)} {account['user']}@{account['host']}")
         expect_typed_ssh_followed(c, account)
 
-    @test("S6", "The explorer shares a typed ssh's login (ControlMaster), with no second password")
-    def _(c):
-        account = typed_ssh_tab(c, "zsh")
-        typed_ssh_login(c, account, f"ssh {no_key_login(account)} {account['user']}@{account['host']}")
-        c.command("toggle-explorer", settle=2)
-        def home_shown(s):
-            asked = [d for d in s.get("dialogs", []) if "Sign in" in d["heading"]]
-            if asked:
-                raise Outcome("broken", f"the explorer asked to sign in again: {asked[0]['heading']!r}")
-            e = c.tab(s).get("explorer", {})
-            return e.get("remote") and e.get("path", "").rstrip("/") == f"/home/{account['user']}"
-        c.until(home_shown, f"expected the explorer in {account['user']}'s home on the host, through the shell's connection",
-                timeout=20)
-        import glob
-        sockets = glob.glob(f"/tmp/herbs-{os.getuid()}-t*/cm-*")
-        c.expect(sockets, "expected the shell's shared connection (a ControlMaster socket) in the test copy's folder")
 
-    @test("S8", "Host-key questions and password retries are asked in the terminal")
-    def _(c):
-        account = typed_ssh_tab(c, "zsh")
-        # A known-hosts file of the scene's own: the host is new to it, so ssh asks about its key.
-        known = os.path.join(c.app.home, "known_hosts-s8")
-        if os.path.exists(known):
-            os.remove(known)
-        asked = typed_ssh_login(c, account, f"ssh {no_key_login(account)} -o UserKnownHostsFile={known} "
-                                            f"{account['user']}@{account['host']}", wrong_first=True)
-        c.expect(asked["hostKey"], "expected ssh to ask about the new host's key in the terminal")
-        c.expect(asked["retry"], "expected a wrong password to be asked again in the terminal")
-        # The title shows the ssh as typed, without the options the app adds to it.
-        added = sorted(t for t in asked["titles"] if "ControlPath" in t or "ControlMaster" in t)
-        c.expect(not added, f"expected the titles to leave out the app's own ssh options: {added}")
-        c.expect(any("ssh" in t for t in asked["titles"]), f"expected a title naming the ssh while it connects: {sorted(asked['titles'])}")
-        c.expect(c.state().get("dialogs") == [], f"expected no dialogs, only the terminal: {c.state().get('dialogs')}")
+@test("S6", "The explorer shares a typed ssh's login (ControlMaster), with no second password")
+def _(c):
+    c.only("mac", "linux", reason="Windows' ssh can't share one connection between programs: there the explorer logs in on its own (S3)")
+    account = typed_ssh_tab(c, "zsh")
+    typed_ssh_login(c, account, f"ssh {no_key_login(account)} {account['user']}@{account['host']}")
+    c.command("toggle-explorer", settle=2)
+    def home_shown(s):
+        asked = [d for d in s.get("dialogs", []) if "Sign in" in d["heading"]]
+        if asked:
+            raise Outcome("broken", f"the explorer asked to sign in again: {asked[0]['heading']!r}")
+        e = c.tab(s).get("explorer", {})
+        return e.get("remote") and e.get("path", "").rstrip("/") == f"/home/{account['user']}"
+    c.until(home_shown, f"expected the explorer in {account['user']}'s home on the host, through the shell's connection",
+            timeout=20)
+    import glob
+    sockets = glob.glob(f"/tmp/herbs-{os.getuid()}-t*/cm-*")
+    c.expect(sockets, "expected the shell's shared connection (a ControlMaster socket) in the test copy's folder")
 
-    @test("S9", "Your own ssh configuration: a Host alias is followed to the host it names")
-    def _(c):
-        account = typed_ssh_tab(c, "zsh")
-        config = os.path.join(c.app.home, "ssh-config-s9")
-        with open(config, "w", newline="\n") as f:
-            f.write(f"Host ht-s9-alias\n  HostName {account['host']}\n  User {account['user']}\n  Port {account['port']}\n"
-                    "  PubkeyAuthentication no\n  PreferredAuthentications keyboard-interactive,password\n")
-        typed_ssh_login(c, account, f"ssh -F {config} ht-s9-alias")
-        expect_typed_ssh_followed(c, account)
+@test("S8", "Host-key questions and password retries are asked in the terminal")
+def _(c):
+    account = typed_ssh_tab(c, "zsh")
+    # A known-hosts file of the scene's own: the host is new to it, so ssh asks about its key.
+    known = os.path.join(c.app.home, "known_hosts-s8")
+    if os.path.exists(known):
+        os.remove(known)
+    asked = typed_ssh_login(c, account, f"ssh {no_key_login(account)} -o UserKnownHostsFile={known} "
+                                        f"{account['user']}@{account['host']}", wrong_first=True)
+    c.expect(asked["hostKey"], "expected ssh to ask about the new host's key in the terminal")
+    c.expect(asked["retry"], "expected a wrong password to be asked again in the terminal")
+    # The title shows the ssh as typed, without the options the app adds to it.
+    added = sorted(t for t in asked["titles"] if "ControlPath" in t or "ControlMaster" in t)
+    c.expect(not added, f"expected the titles to leave out the app's own ssh options: {added}")
+    c.expect(any("ssh" in t for t in asked["titles"]), f"expected a title naming the ssh while it connects: {sorted(asked['titles'])}")
+    c.expect(c.state().get("dialogs") == [], f"expected no dialogs, only the terminal: {c.state().get('dialogs')}")
+
+@test("S9", "Your own ssh configuration: a Host alias is followed to the host it names")
+def _(c):
+    account = typed_ssh_tab(c, "zsh")
+    config = os.path.join(c.app.home, "ssh-config-s9")
+    with open(config, "w", newline="\n") as f:
+        f.write(f"Host ht-s9-alias\n  HostName {account['host']}\n  User {account['user']}\n  Port {account['port']}\n"
+                "  PubkeyAuthentication no\n  PreferredAuthentications keyboard-interactive,password\n")
+    typed_ssh_login(c, account, f"ssh -F {config} ht-s9-alias")
+    expect_typed_ssh_followed(c, account)
 
 HOST_SILENT_FOR = 30  # seconds the test host stays silent; the rule removes itself after that
 
@@ -1899,10 +1929,6 @@ def silence_test_host_from_explorer(c, account):
     c.command("toggle-explorer", settle=1)
     return started
 
-if sys.platform == "win32":
-    for fid, what in (("S6", "Shared connection (ControlMaster)"), ("S8", "Host-key questions in the terminal"),
-                      ("S9", "Your own ssh configuration")):
-        manual(fid, what, "needs the user's own ssh setup or a dropped link; not automated yet")
 
 # ---------------------------------------------------------------- E: File explorer (in the scene's own folder only)
 
@@ -2422,9 +2448,128 @@ class SlowSource:
         self.thread.join(5)
 
 
-def needs_pipes(c):
-    if not hasattr(os, "mkfifo"):
-        c.unverified("the slow source is a named pipe, which Windows doesn't have")
+class WindowsPipeSource(SlowSource):
+    """Windows' SlowSource: a named pipe (\\\\.\\pipe\\…\\NAME), opened by its path as a file. The app opens it more
+    than once (its kind, then its contents): every open gets a pipe instance of its own, and the first that stays
+    open past a moment is the reader. A spare instance always waits, so no open finds the pipe busy. An earlier source
+    at the same path stops first, so a Retry reads this one."""
+    live = {}
+
+    def __init__(self, name):
+        import ctypes, threading
+        from ctypes import wintypes
+        self.k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.k.CreateNamedPipeW.restype = self.k.CreateFileW.restype = wintypes.HANDLE
+        self.ctypes, self.wintypes = ctypes, wintypes
+        self.path = "\\\\.\\pipe\\herbs-parity\\" + name
+        old = WindowsPipeSource.live.get(self.path)
+        if old:
+            old.stop()
+        WindowsPipeSource.live[self.path] = self
+        self.sent, self.reader_gone, self.reader = bytearray(), threading.Event(), None
+        self._finish, self._stop, self._held = threading.Event(), threading.Event(), threading.Event()
+        self.waiting, self.threads, self.lock = 0, [], threading.Lock()
+        self._listen()
+
+    def _listen(self):
+        import threading
+        thread = threading.Thread(target=self._serve, daemon=True)
+        self.threads.append(thread)
+        thread.start()
+
+    def _serve(self):
+        k, w = self.k, self.wintypes
+        pipe = k.CreateNamedPipeW(self.path, 3, 0, 255, 65536, 4096, 0, None)  # duplex, bytes, unlimited instances
+        if pipe in (None, w.HANDLE(-1).value):
+            return
+        with self.lock:
+            self.waiting += 1
+        connected = k.ConnectNamedPipe(pipe, None) or self.ctypes.get_last_error() == 535
+        with self.lock:
+            self.waiting -= 1
+        if self._stop.is_set() or not connected:
+            k.CloseHandle(pipe); return
+        self._listen()
+        time.sleep(0.3)
+        # Still open after a moment (a look at its kind closes at once): this open reads the contents.
+        if not k.PeekNamedPipe(pipe, None, 0, None, None, None) or self.reader is not None:
+            k.DisconnectNamedPipe(pipe); k.CloseHandle(pipe); return
+        self.reader = pipe
+        try:
+            while not self._stop.is_set():
+                if self._finish.is_set():
+                    self._write(pipe, bytes((i * 7) % 251 for i in range(100_000)))
+                    k.FlushFileBuffers(pipe)
+                    return
+                if self._held.is_set():
+                    time.sleep(0.05); continue
+                self._write(pipe, bytes([len(self.sent) // self.STEP % 256]) * self.STEP)
+                time.sleep(0.25)
+        except OSError:
+            pass
+        finally:
+            k.DisconnectNamedPipe(pipe); k.CloseHandle(pipe)
+            self.reader_gone.set()
+
+    def _write(self, pipe, data):
+        done = self.wintypes.DWORD()
+        if not self.k.WriteFile(pipe, data, len(data), self.ctypes.byref(done), None) or done.value != len(data):
+            raise OSError("the reader closed the pipe")
+        self.sent += data
+
+    def stop(self):
+        self._stop.set()
+        # A listener waiting for an open is let go by opening its instance once.
+        for _ in range(self.waiting):
+            handle = self.k.CreateFileW(self.path, 0x80000000, 0, None, 3, 0, None)
+            if handle not in (None, self.wintypes.HANDLE(-1).value):
+                self.k.CloseHandle(handle)
+        for thread in self.threads:
+            thread.join(5)
+        if WindowsPipeSource.live.get(self.path) is self:
+            del WindowsPipeSource.live[self.path]
+
+
+def slow_source(c, path):
+    """A SlowSource at `path` (a named pipe in that folder), or on Windows a pipe of the same name; upload its `.path`."""
+    if c.system == "windows":
+        return WindowsPipeSource(os.path.basename(path))
+    return SlowSource(path)
+
+
+class WindowsHeldFile:
+    """Windows' slow source for a local copy: a file whose opening waits (a batch opportunistic lock, which makes
+    another program's open wait until its holder lets go) until `finish()`. `sent` is the whole file."""
+
+    def __init__(self, path):
+        import ctypes
+        from ctypes import wintypes
+        self.sent = bytearray(bytes((i * 7) % 251 for i in range(300_000)))
+        with open(path, "wb") as f:
+            f.write(self.sent)
+        self.k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.k.CreateFileW.restype = wintypes.HANDLE
+        # Shared for reading, writing and deleting, overlapped, so the lock's request waits in the background.
+        self.handle = self.k.CreateFileW(path, 0x80000000, 7, None, 3, 0x40000000, None)
+        class Overlapped(ctypes.Structure):
+            _fields_ = [("internal", ctypes.c_void_p), ("high", ctypes.c_void_p), ("offset", wintypes.DWORD),
+                        ("offset_high", wintypes.DWORD), ("event", wintypes.HANDLE)]
+        self.overlapped = Overlapped()
+        self.overlapped.event = self.k.CreateEventW(None, True, False, None)
+        returned = wintypes.DWORD()
+        granted = self.k.DeviceIoControl(self.handle, 0x00090008, None, 0, None, 0, ctypes.byref(returned), ctypes.byref(self.overlapped))
+        if granted or ctypes.get_last_error() != 997:  # ERROR_IO_PENDING: the lock is held
+            self.stop()
+            raise OSError(f"Windows refused the opportunistic lock on {path} ({ctypes.get_last_error()})")
+
+    def finish(self):
+        self.stop()
+
+    def stop(self):
+        if self.handle:
+            self.k.CloseHandle(self.handle)
+            self.k.CloseHandle(self.overlapped.event)
+            self.handle = None
 
 
 def transfer(c, name, s=None):
@@ -2443,7 +2588,6 @@ def parts(c, s=None):
 
 @test("X2", "Cancel, Retry and Clear Finished")
 def _(c):
-    needs_pipes(c)
     account = host_explorer(c)
     home, name = host_folder(c, account, "x2c")
     local = os.path.join(c.app.home, "x2-slow")
@@ -2453,8 +2597,8 @@ def _(c):
     try:
         c.command("explorer.hidden", settle=0.8)
         c.until(lambda s: c.tab(s)["explorer"].get("hidden"), "expected hidden files shown, to see the partial copy")
-        sources.append(SlowSource(fifo))
-        upload(c, [fifo])
+        sources.append(slow_source(c, fifo))
+        upload(c, [sources[-1].path])
         s = c.until(lambda s: (transfer(c, "slow.bin", s) or {}).get("state") == "running" and transfer(c, "slow.bin", s).get("button"),
                     "expected slow.bin running in the strip, with Cancel", timeout=20)
         c.until(lambda s: len(sources[0].sent) >= 4 * SlowSource.STEP, "expected the upload to be reading the source", timeout=10)
@@ -2471,7 +2615,7 @@ def _(c):
         s = c.until(lambda s: not parts(c, s) and not c.tab(s)["explorer"].get("loading"), "expected no partial copy left after Cancel", timeout=10)
         c.expect("slow.bin" not in names(c, s), f"expected nothing named slow.bin after Cancel, saw {names(c, s)}")
         # Retry runs it again from the start; this time the source ends, and the file arrives whole.
-        sources.append(SlowSource(fifo))
+        sources.append(slow_source(c, fifo))
         click(c, transfer(c, "slow.bin")["button"])
         c.until(lambda s: transfer(c, "slow.bin", s)["state"] == "running", "expected Retry to run it again", timeout=10)
         c.until(lambda s: len(sources[1].sent) >= 2 * SlowSource.STEP, "expected the retry to read the source", timeout=10)
@@ -2490,8 +2634,8 @@ def _(c):
                 return False
         c.until(lambda s: arrived(), f"expected the retried upload to hold exactly the {len(sent)} bytes sent", timeout=30)
         # Clear Finished removes what's done and keeps what still runs.
-        sources.append(SlowSource(fifo))
-        upload(c, [fifo])
+        sources.append(slow_source(c, fifo))
+        upload(c, [sources[-1].path])
         s = c.until(lambda s: [t["state"] for t in c.tab(s)["explorer"]["transfers"]].count("running") == 1, "expected a second upload running", timeout=20)
         c.expect(len(c.tab(s)["explorer"]["transfers"]) >= 3, f"expected finished transfers to clear, saw {c.tab(s)['explorer']['transfers']}")
         click(c, c.tab(s)["explorer"]["clearFinished"])
@@ -2584,7 +2728,6 @@ def _(c):
 
 @test("X6", "Staged uploads: a temporary name of its own until it's whole, then renamed, never over another file")
 def _(c):
-    needs_pipes(c)
     account = host_explorer(c)
     home, name = host_folder(c, account, "x6")
     folder = f"{home}/{name}"
@@ -2596,8 +2739,8 @@ def _(c):
     def on_host():
         return typed_line(c, f"echo HO''ST[$(ls -A {folder} | tr '\\n' ,)]", "HOST").strip(",").split(",")
     def start():
-        sources.append(SlowSource(fifo))
-        upload(c, [fifo])
+        sources.append(slow_source(c, fifo))
+        upload(c, [sources[-1].path])
         c.until(lambda s: len(sources[-1].sent) >= 3 * SlowSource.STEP, "expected the upload to be reading the source", timeout=20)
     try:
         start()
@@ -2659,14 +2802,14 @@ def _(c):
 
 @test("X5", "Local copies in the background")
 def _(c):
-    needs_pipes(c)
     explorer_at_home(c)
     folder = os.path.join(c.app.home, "x5")
     shutil.rmtree(folder, ignore_errors=True); shutil.rmtree(folder + " copy", ignore_errors=True)
     os.makedirs(folder)
     with open(os.path.join(folder, "small.txt"), "w", encoding="utf-8") as f:
         f.write("small\n")
-    source = SlowSource(os.path.join(folder, "stream.bin"))
+    stream = os.path.join(folder, "stream.bin")
+    source = WindowsHeldFile(stream) if c.system == "windows" else SlowSource(stream)
     try:
         c.command("explorer.reload", settle=1)
         c.until(lambda s: "x5" in names(c, s), "expected the x5 folder in the list")
@@ -3929,23 +4072,95 @@ def _(c):
     c.until(lambda s: "Z3SECRET" in open(path, encoding="utf-8", errors="replace").read(), "expected the session exported")
     expect_private(c, path)
 
+SYSTEM_PLACES = {"mac": ("/usr/lib/", "/System/Library/", "/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/", "/usr/libexec/"),
+                 "linux": ("/usr/lib/", "/lib/", "/usr/lib64/", "/lib64/", "/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/", "/usr/libexec/"),
+                 "windows": ((os.environ.get("SystemRoot") or r"C:\Windows").lower().rstrip("\\") + "\\",)}
+
+def processes(system):
+    """[(pid, parent pid, program path)] of every process this account can see."""
+    if system == "mac":
+        table = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True).stdout.splitlines()]
+        return [(row[0], row[1], row[2]) for row in table if len(row) == 3]
+    if system == "linux":
+        found = []
+        for entry in os.listdir("/proc"):
+            if entry.isdigit():
+                try:
+                    with open(f"/proc/{entry}/stat") as f:
+                        parent = f.read().rsplit(")", 1)[1].split()[1]
+                    found.append((entry, parent, os.readlink(f"/proc/{entry}/exe")))
+                except (OSError, IndexError):
+                    pass
+        return found
+    import ctypes
+    from ctypes import wintypes
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD), ("heap", ctypes.c_void_p),
+                    ("module", wintypes.DWORD), ("threads", wintypes.DWORD), ("parent", wintypes.DWORD), ("priority", ctypes.c_long),
+                    ("flags", wintypes.DWORD), ("name", ctypes.c_wchar * 260)]
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k.OpenProcess.restype = wintypes.HANDLE
+    snap, entry, found = k.CreateToolhelp32Snapshot(2, 0), Entry(), []
+    entry.size = ctypes.sizeof(Entry)
+    more = k.Process32FirstW(snap, ctypes.byref(entry))
+    while more:
+        path = entry.name
+        handle = k.OpenProcess(0x1000, False, entry.pid)
+        if handle:
+            buffer, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+            if k.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+                path = buffer.value
+            k.CloseHandle(handle)
+        found.append((str(entry.pid), str(entry.parent), path))
+        more = k.Process32NextW(snap, ctypes.byref(entry))
+    k.CloseHandle(snap)
+    return found
+
+def libraries_loaded(c, pid):
+    """The libraries mapped into the running program."""
+    if c.system == "mac":
+        # Only libraries from outside macOS's own places: the system's come from its shared cache under other names.
+        mapped = subprocess.run(["vmmap", "-w", str(pid)], capture_output=True, text=True).stdout
+        return sorted(set(re.findall(r"/(?:opt|usr/local|Users)/\S+\.(?:dylib|so)\b", mapped))) or ["/usr/lib/dyld"]
+    if c.system == "linux":
+        with open(f"/proc/{pid}/maps") as f:
+            return sorted({line.split(None, 5)[5].strip() for line in f if len(line.split(None, 5)) == 6 and ".so" in line})
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-Process -Id {pid}).Modules | ForEach-Object {{ $_.FileName }}"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    return sorted({line.strip() for line in out.splitlines() if line.strip()})
+
+def outside_system(c, paths):
+    places = SYSTEM_PLACES[c.system]
+    own = os.path.realpath(c.app.exe)
+    def inside(p):
+        return (p.lower() if c.system == "windows" else p).startswith(places)
+    return sorted(p for p in paths if os.path.isabs(p) and os.path.realpath(p) != own and not inside(p))
+
 @test("Z5", "Self-contained: only the system's own libraries, and only its own programs while it runs")
 def _(c):
-    c.mac_reads("checked by each platform's packaging script")
-    system = ("/usr/lib/", "/System/Library/", "/usr/bin/", "/bin/", "/usr/sbin/", "/sbin/", "/usr/libexec/")
-    listed = subprocess.run(["otool", "-L", c.app.exe], capture_output=True, text=True).stdout.splitlines()[1:]
-    libraries = [line.split(" (")[0].strip() for line in listed]
-    c.expect(libraries and all(l.startswith(system[:2]) for l in libraries), f"it needs {[l for l in libraries if not l.startswith(system[:2])]}")
-    pid, own, seen = c.app.process.pid, os.path.realpath(c.app.exe), set()
+    if c.system == "mac":
+        listed = subprocess.run(["otool", "-L", c.app.exe], capture_output=True, text=True).stdout.splitlines()[1:]
+        libraries = [line.split(" (")[0].strip() for line in listed]
+        c.expect(libraries and all(l.startswith(SYSTEM_PLACES["mac"][:2]) for l in libraries), f"it needs {[l for l in libraries if not l.startswith(SYSTEM_PLACES['mac'][:2])]}")
+    elif c.system == "linux":
+        listed = subprocess.run(["ldd", c.app.exe], capture_output=True, text=True).stdout.splitlines()
+        c.expect(not [l for l in listed if "not found" in l], f"it needs libraries this system hasn't got: {[l.strip() for l in listed if 'not found' in l]}")
+        libraries = [l.split("=>")[-1].split(" (")[0].strip() for l in listed if "/" in l]
+    else:
+        libraries = []  # Windows names a DLL by file name only; the ones loaded are checked below.
+    c.expect(libraries or c.system == "windows", "no libraries listed")
+    c.expect(not outside_system(c, libraries), f"it needs {outside_system(c, libraries)}")
+    pid, seen = c.app.process.pid, set()
     import threading
     stop = threading.Event()
     def watch():
         while not stop.is_set():
-            table = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True).stdout.splitlines()]
+            table = processes(c.system)
             family = {str(pid)}
             for _ in range(6):
-                family |= {row[0] for row in table if len(row) == 3 and row[1] in family}
-            seen.update(row[2] for row in table if len(row) == 3 and row[0] in family)
+                family |= {row[0] for row in table if row[1] in family}
+            seen.update(row[2] for row in table if row[0] in family)
             time.sleep(0.02)
     thread = threading.Thread(target=watch, daemon=True)
     thread.start()
@@ -3964,13 +4179,14 @@ def _(c):
     finally:
         stop.set(); thread.join(3)
     # What's mapped into the running program too, not only what it says it needs.
-    mapped = subprocess.run(["vmmap", "-w", str(pid)], capture_output=True, text=True).stdout
-    foreign = sorted({m for m in re.findall(r"/(?:opt|usr/local|Users)/\S+\.(?:dylib|so)\b", mapped)})
+    loaded = libraries_loaded(c, pid)
+    c.expect(loaded, "the running program's libraries couldn't be read")
+    foreign = outside_system(c, loaded)
     c.expect(not foreign, f"libraries from outside the system are loaded: {foreign}")
-    programs = sorted(p for p in seen if os.path.realpath(p) != own)
+    programs = sorted(p for p in seen if os.path.realpath(p) != os.path.realpath(c.app.exe))
     c.notes.append("programs it started: " + ", ".join(programs))
-    outside = [p for p in programs if p.startswith("/") and not p.startswith(system)]
-    c.expect(not outside, f"it started programs that aren't part of macOS: {outside}")
+    outside = outside_system(c, programs)
+    c.expect(not outside, f"it started programs that aren't part of the system: {outside}")
 
 # ---------------------------------------------------------------- Picks from the comparison with other terminals
 
