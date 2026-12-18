@@ -183,3 +183,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Windows
 - [x] 2026-12-17 (Linux, *found while releasing*): **`scripts/release.sh` stopped at the Linux build with "cargo: not found".** A command Master Control runs on the Linux machine now has no `~/.cargo/bin` on its PATH. The script now adds it, as Master Control's own release script does. The release is built with that line.
   - [x] Linux
+- [x] 2026-12-18 (all, *found by a review*): **`parity/tests/run.py` exited 0 even when a feature test failed**, so `mctl test` reported a green job over FAIL and BROKEN lines. It now exits 1 when any test in the run is not working, or when the run tested nothing.
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows

@@ -1,4 +1,0 @@
-- [x] 2026-12-18 (all, *found by a review*): **`parity/tests/run.py` exited 0 even when a feature test failed**, so `mctl test` reported a green job over FAIL and BROKEN lines. It now exits 1 when any test in the run is not working, or when the run tested nothing.
-  - [x] Mac
-  - [x] Linux
-  - [x] Windows
