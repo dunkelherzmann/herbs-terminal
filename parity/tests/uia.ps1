@@ -6,7 +6,7 @@
 #   uia.ps1 -ProcessId <pid> [-Press <identifier>] [-Find <text>]
 #
 # -Find gives, for the terminal, the whole word around the last match of that text (foundWord).
-# -Press toggles, selects or invokes the element with that identifier first, as an assistive tool would.
+# -Press toggles, selects or invokes the element with that identifier (or else that name) first, as an assistive tool would.
 # Must run in the logged-in desktop session (the feature-test runner does).
 param([Parameter(Mandatory)][int]$ProcessId, [string]$Press, [string]$Find)
 $ErrorActionPreference = 'Stop'
@@ -107,6 +107,9 @@ if ($Press) {
     $byId = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, $Press)
     $target = $null
     foreach ($window in $windows) { if (-not $target) { $target = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byId) } }
+    # A button without an identifier of its own is pressed by its name, as a screen reader user picks it.
+    $byName = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $Press)
+    foreach ($window in $windows) { if (-not $target) { $target = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byName) } }
     if (-not $target) { Write-Output '{"error": "no such element"}'; exit 0 }
     $toggle = Pattern $target ([System.Windows.Automation.TogglePattern]::Pattern)
     $select = Pattern $target ([System.Windows.Automation.SelectionItemPattern]::Pattern)

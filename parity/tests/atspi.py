@@ -140,7 +140,9 @@ def main():
     nodes = []
     walk(app, 0, nodes)
     if press:
-        target = next((n for n, d in nodes if d.get("identifier") == press), None)
+        # An element without an identifier of its own is pressed by its name, as a screen reader user picks it.
+        target = next((n for n, d in nodes if d.get("identifier") == press), None) or \
+            next((n for n, d in nodes if d.get("name") == press and d.get("role") == "Button"), None)
         if target is None:
             print(json.dumps({"error": f"no element {press}"}))
             return
