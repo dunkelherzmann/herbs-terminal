@@ -123,9 +123,11 @@ def describe(node, depth):
 
 
 def walk(node, depth, out, limit=3000):
+    """The application node isn't listed: its windows are the top (depth 0), as uia.ps1 and mac_ax.py give them."""
     if node is None or len(out) >= limit:
         return
-    out.append((node, describe(node, depth)))
+    if depth >= 0:
+        out.append((node, describe(node, depth)))
     for i in range(node.get_child_count()):
         walk(node.get_child_at_index(i), depth + 1, out, limit)
 
@@ -138,7 +140,7 @@ def main():
         print(json.dumps({"error": f"no application of process {pid} on the accessibility bus"}))
         return
     nodes = []
-    walk(app, 0, nodes)
+    walk(app, -1, nodes)
     if press:
         # An element without an identifier of its own is pressed by its name, as a screen reader user picks it.
         target = next((n for n, d in nodes if d.get("identifier") == press), None) or \
@@ -154,7 +156,7 @@ def main():
         import time
         time.sleep(1.0)
         nodes = []
-        walk(app, 0, nodes)
+        walk(app, -1, nodes)
     print(json.dumps([d for _, d in nodes], ensure_ascii=False))
 
 

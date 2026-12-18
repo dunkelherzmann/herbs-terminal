@@ -2050,7 +2050,9 @@ def _(c):
     crumbs = c.tab(s)["explorer"].get("crumbs", [])
     name = os.path.basename(home)
     crumb = next((x for x in crumbs if x["name"] == name), None)
-    c.expect(crumb, f"expected a path segment named {name}, saw {[x['name'] for x in crumbs]}")
+    if not crumb:
+        c.picture("E4-crumbs")
+    c.expect(crumb, f"expected a path segment named {name}, saw {[(x['name'], x['rect']) for x in crumbs]}")
     x, y, w, h = crumb["rect"]
     c.bridge.call("pointer", x=x + w / 2, y=y + h / 2)
     c.until(at(home), f"expected a click on the {name} segment to open it")
@@ -2460,9 +2462,11 @@ class SlowSource:
 class WindowsPipeSource(SlowSource):
     """Windows' SlowSource: a named pipe (\\\\.\\pipe\\…\\NAME), opened by its path as a file. The app opens it more
     than once (its kind, then its contents): every open gets a pipe instance of its own, and the first that stays
-    open past a moment is the reader. A spare instance always waits, so no open finds the pipe busy. An earlier source
-    at the same path stops first, so a Retry reads this one."""
+    open past a moment is the reader. Several spare instances wait ahead, since those opens come microseconds apart
+    and an open that finds none free fails as busy. An earlier source at the same path stops first, so a Retry reads
+    this one."""
     live = {}
+    SPARES = 6
 
     def __init__(self, name):
         import ctypes, threading
@@ -2478,7 +2482,11 @@ class WindowsPipeSource(SlowSource):
         self.sent, self.reader_gone, self.reader = bytearray(), threading.Event(), None
         self._finish, self._stop, self._held = threading.Event(), threading.Event(), threading.Event()
         self.waiting, self.threads, self.lock = 0, [], threading.Lock()
-        self._listen()
+        for _ in range(self.SPARES):
+            self._listen()
+        deadline = time.time() + 3
+        while self.waiting < self.SPARES and time.time() < deadline:
+            time.sleep(0.02)
 
     def _listen(self):
         import threading
@@ -2504,11 +2512,13 @@ class WindowsPipeSource(SlowSource):
         if not k.PeekNamedPipe(pipe, None, 0, None, None, None) or self.reader is not None:
             k.DisconnectNamedPipe(pipe); k.CloseHandle(pipe); return
         self.reader = pipe
+        finished = False
         try:
             while not self._stop.is_set():
                 if self._finish.is_set():
                     self._write(pipe, bytes((i * 7) % 251 for i in range(100_000)))
                     k.FlushFileBuffers(pipe)
+                    finished = True
                     return
                 if self._held.is_set():
                     time.sleep(0.05); continue
@@ -2517,7 +2527,10 @@ class WindowsPipeSource(SlowSource):
         except OSError:
             pass
         finally:
-            k.DisconnectNamedPipe(pipe); k.CloseHandle(pipe)
+            # Closing alone gives the reader its end of file; disconnecting first would give it an error instead.
+            if not finished:
+                k.DisconnectNamedPipe(pipe)
+            k.CloseHandle(pipe)
             self.reader_gone.set()
 
     def _write(self, pipe, data):
