@@ -814,7 +814,8 @@ def _(c):
 @test("P5", "The focused pane is outlined, and only that one; Zoom and Find act on it")
 def _(c):
     def border(name):
-        """For each terminal, left to right: how much of its edge is drawn in one strong color."""
+        """For each terminal, left to right: how much of its edge is drawn in one strong color, all round and along
+        its top (only the outlined pane has its top drawn: the other one shares the divider's side of the outline)."""
         nodes = c.uia(need=("terminal",))
         picture = c.picture(name)
         scale = picture.width / window_rect(nodes)[2]
@@ -825,19 +826,20 @@ def _(c):
             top, bottom = (y - 1) * scale, min((y + h + 1) * scale, picture.height)
             middle = [(left + (right - left) * i / 40, j) for i in range(4, 37) for j in range(int(top), int(top + 2 * scale))]
             sides = [(i, top + (bottom - top) * j / 40) for j in range(4, 37) for i in list(range(int(left), int(left + 2 * scale))) + list(range(int(right - 2 * scale), int(right)))]
-            strong = [picture.pixel(min(px, picture.width - 1), min(py, picture.height - 1)) for px, py in middle + sides]
-            strong = [q for q in strong if q[2] - q[0] > 80]
-            found.append(len(strong))
+            def count(points):
+                return sum(1 for px, py in points if (lambda q: q[2] - q[0] > 80)(picture.pixel(min(px, picture.width - 1), min(py, picture.height - 1))))
+            top_edge = count(middle)
+            found.append((top_edge + count(sides), top_edge))
         return found
     # The outline covers the divider between the panes, so the other pane's edge has that one side of it.
     alone = border("P5-one-pane")
-    c.expect(len(alone) == 1 and alone[0] < 20, f"a pane alone is outlined: {alone}")
+    c.expect(len(alone) == 1 and alone[0][0] < 20, f"a pane alone is outlined: {alone}")
     c.command("split-vertical", settle=1.5)
     right = border("P5-right")
-    c.expect(len(right) == 2 and right[1] > 60 and right[1] > 2 * right[0], f"the new pane at the right isn't the one outlined: {right}")
+    c.expect(len(right) == 2 and right[1][0] > 60 and right[1][1] > 20 and right[0][1] * 3 < right[1][1], f"the new pane at the right isn't the one outlined: {right}")
     c.command("previous-pane", settle=1)
     left = border("P5-left")
-    c.expect(left[0] > 60 and left[0] > 2 * left[1], f"the outline didn't move with the focus: {left}")
+    c.expect(left[0][0] > 60 and left[0][1] > 20 and left[1][1] * 3 < left[0][1], f"the outline didn't move with the focus: {left}")
     # What acts on one pane acts on the outlined one.
     c.say("ONLYHERE")
     c.bridge.call("find", text="ONLYHERE")
@@ -1073,10 +1075,17 @@ class Grid:
         columns = c.pane()["columns"]
         block = "\\033[48;2;255;0;255m \\033[0m"
         lines = [f"{block}\\033[{columns}G{block}"] + lines + [block]
-        script = os.path.join(c.app.home, name + ".sh")
-        with open(script, "w", encoding="utf-8", newline="\n") as f:
-            f.write("printf '\\033[2J\\033[H'\n" + "".join(f"printf '{line}\\n'\n" for line in lines))
-        c.run(f"sh {script}", settle=1.5)
+        if c.app.shell == "posix":
+            script = os.path.join(c.app.home, name + ".sh")
+            with open(script, "w", encoding="utf-8", newline="\n") as f:
+                f.write("printf '\\033[2J\\033[H'\n" + "".join(f"printf '{line}\\n'\n" for line in lines))
+            c.run(f"sh {script}", settle=1.5)
+        else:
+            # Command Prompt has no sh: `type` prints the escapes as bytes, in UTF-8 for the wide characters.
+            script = os.path.join(c.app.home, name + ".txt")
+            with open(script, "w", encoding="utf-8", newline="") as f:
+                f.write(("\\033[2J\\033[H" + "".join(line + "\r\n" for line in lines)).replace("\\033", "\x1b"))
+            c.run("", f"chcp 65001 >nul & type {script}", settle=1.5)
         p = self.p = c.picture(name)
         marks = [(x, y) for y in range(0, p.height, 2) for x in range(0, p.width, 2) if png.near(p.pixel(x, y), MAGENTA, 40)]
         c.expect(marks, "the full-color markers aren't in the picture")
