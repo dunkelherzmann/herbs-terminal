@@ -47,9 +47,3 @@ def read(pid, press=None, find=None):
     except (KeyError, ValueError):
         return {"error": f"Master Control: {str(answer)[:300]}"}
 
-
-def window_picture(number, path):
-    """A picture of one window by its number, saved at `path`, wherever it is: Master Control's own screenshot takes
-    only what's on the desktop in use, and the tests run on another. True when the picture arrived."""
-    call("exec", argv=["/usr/sbin/screencapture", "-x", "-o", f"-l{number}", path], timeout_s=30)
-    return os.path.exists(path)

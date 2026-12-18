@@ -218,42 +218,22 @@ class Context:
 
     def picture(self, name, window="main"):
         """The window as it draws itself: {name}.png in the run's pictures folder, read as a Picture. `window` is
-        "main" or one the bridge's `picture` names ("settings", "logins"); on the Mac a window number (mac_desktop)
-        takes that window from the screen through Master Control, for a test copy that isn't in front."""
+        "main" or one the bridge's `picture` names ("settings", "logins")."""
         import png
         folder = os.environ.get("HERBS_TEST_PICTURES") or os.path.join(self.app.home, "pictures")
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, name + ".png")
         if os.path.exists(path):
             os.remove(path)
-        if not str(window).isdigit():
-            # The app draws its own picture of the main window, and of Settings, Manage Logins and the other
-            # windows it opens by name (the bridge's `picture`).
-            self.bridge.call("picture", window=window, path=path)
-            deadline = time.time() + 8
-            while time.time() < deadline and not os.path.exists(path):
-                time.sleep(0.1)
-        else:
-            import mac_ax
-            # A window just opened may not be drawn yet, and then there is nothing to take.
-            for _ in range(5):
-                if mac_ax.window_picture(window, path):
-                    break
-                time.sleep(1)
+        # The app draws its own picture of the main window, and of Settings, Manage Logins and the other windows it
+        # opens by name (the bridge's `picture`).
+        self.bridge.call("picture", window=window, path=path)
+        deadline = time.time() + 8
+        while time.time() < deadline and not os.path.exists(path):
+            time.sleep(0.1)
         self.expect(os.path.exists(path), f"no picture of the {window} window arrived")
         self.notes.append(f"picture: {path}")
         return png.Picture(path)
-
-    def new_window_number(self, before):
-        """The number of the window opened since `before` (mac_desktop.windows' answer)."""
-        import mac_desktop
-        deadline = time.time() + 6
-        while time.time() < deadline:
-            new = set(mac_desktop.windows(self.app.process.pid)) - set(before)
-            if new:
-                return max(new, key=int)
-            time.sleep(0.3)
-        raise Outcome("broken", "no new window opened")
 
     def mac_reads(self, reason):
         """Checks that read the Mac's accessibility tree or its pixels; elsewhere `reason` says who checks it."""
@@ -590,9 +570,10 @@ def _(c):
     c.expect(shown == wanted if wanted else shown.startswith(base + "."), f"About says version {shown!r}, expected {wanted or base + '.x'}")
 
 def window_rect(nodes):
-    # The Mac names the main window after the app; on Linux and Windows a window is named after its title, and the
-    # main window is the first one read.
-    windows = [n for n in nodes if n["role"] in ("AXWindow", "Window") and n.get("depth", 0) == 0 and n.get("rect")]
+    # The Mac names the main window after the app and reads it under the application (depth 1); on Linux and Windows
+    # a window is named after its title, read at the top, and the main window is the first one read.
+    top = 1 if sys.platform == "darwin" else 0
+    windows = [n for n in nodes if n["role"] in ("AXWindow", "Window") and n.get("depth", 0) == top and n.get("rect")]
     main = next((n for n in windows if n.get("name") == "Herb's Terminal"), None if sys.platform == "darwin" else (windows or [None])[0])
     if main is None:
         raise Outcome("broken", f"the accessibility tree has no main window (it has {len(nodes)} elements, windows {[w.get('name') for w in windows]})")
@@ -1681,19 +1662,15 @@ def question_brightness(c, p, heading):
 @test("R12", "Light and dark for the whole app: the window, a question, Settings and Manage Logins; System follows the system's mode")
 def _(c):
     dark_system = system_is_dark(c)
-    mac = c.system == "mac"
-    if mac:
-        import mac_desktop
     seen = {}
     for scheme in ("Light", "Dark", "System"):
         if seen:
             c.relaunch(lambda data: [os.remove(os.path.join(data, f)) for f in os.listdir(data) if f.startswith("logins.sqlite3")])
-        before = mac_desktop.windows(c.app.process.pid) if mac else None
+        # Each window as the app draws it (the bridge's picture), on every system.
         c.bridge.call("settings-page", page="Colors")
-        number = c.new_window_number(before) if mac else "settings"
         c.bridge.call("settings-set", page="Colors", label="Color scheme", value=scheme)
         time.sleep(1.5)
-        seen[scheme, "Settings"] = c.picture(f"R12-{scheme}-settings", window=number).brightness()
+        seen[scheme, "Settings"] = c.picture(f"R12-{scheme}-settings", window="settings").brightness()
         c.bridge.call("close-settings")
         time.sleep(0.8)
         seen[scheme, "the window"] = c.picture(f"R12-{scheme}-window").brightness()
@@ -1704,14 +1681,12 @@ def _(c):
         c.until(lambda s: has_dialog(s, "Create an Administrator Password"), "expected the Administrator Password question")
         seen[scheme, "a question"] = question_brightness(c, c.picture(f"R12-{scheme}-question"), "Create an Administrator Password")
         c.answer("Not Now", heading="Create an Administrator Password")
-        open_logins_window = mac_desktop.windows(c.app.process.pid) if mac else None
         c.command("manage-logins", settle=1.5)
         s = c.state()
         if s.get("dialogs"):
             c.answer("Store as Plain Text", heading=s["dialogs"][0]["heading"])
             c.answer("Store as Plain Text", heading="Store saved logins as plain text?")
-        logins = c.new_window_number(open_logins_window) if mac else "logins"
-        seen[scheme, "Manage Logins"] = c.picture(f"R12-{scheme}-logins", window=logins).brightness()
+        seen[scheme, "Manage Logins"] = c.picture(f"R12-{scheme}-logins", window="logins").brightness()
     parts = sorted({part for _, part in seen})
     c.notes.append("brightness: " + ", ".join(f"{part} {seen['Light', part]:.0f}/{seen['Dark', part]:.0f}/{seen['System', part]:.0f}" for part in parts)
                    + f"; the system is {'dark' if dark_system else 'light'}")
