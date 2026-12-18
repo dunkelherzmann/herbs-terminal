@@ -191,3 +191,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Linux
 - [ ] 2026-12-18 (Linux, *found in testing*: feature test P5): **Screen readers get the main window's first size on Wayland.** The app opens the window at 826 × 519 points and then sizes it to its 80 × 24 grid (605 × 423), but AT-SPI keeps reporting 826 × 519. The feature tests take the size from the app until this is fixed (crew piece `AF1-atspi-window-frame`).
   - [ ] Linux
+- [x] 2026-12-18 (Mac): **release.sh --publish pushed the tag with git push, which the local trunk setup refuses.** It now lets GitHub make the tag at the built commit, as Herb's Download Manager's does. The version moves to 1.2, past the 1.1.81 and 1.1.54 copies already installed, since the recreated history counts fewer commits.
+  - [x] Mac
