@@ -17,8 +17,10 @@ OUT="dist/release-$VERSION"
 if [ "${1:-}" = "--publish" ]; then
     notes="${2:?the release notes file}"
     (cd "$OUT" && shasum -a 256 -c SHA256SUMS.txt)
-    git push github "v$VERSION"  # origin is the local trunk (~/Git); GitHub is the remote "github"
-    gh release create "v$VERSION" --verify-tag --latest --title "Herb's Terminal $VERSION" --notes-file "$notes" "$OUT"/*
+    # GitHub takes no git push from here (origin is the local trunk); the release makes the tag on GitHub, at the
+    # commit built, which github-push.py has to have put on GitHub's main first.
+    commit="$(git rev-list -n 1 "v$VERSION")"
+    gh release create "v$VERSION" --target "$commit" --latest --title "Herb's Terminal $VERSION" --notes-file "$notes" "$OUT"/*
     exit
 fi
 [ -z "$(git status --porcelain)" ] || { echo "there are uncommitted changes" >&2; exit 1; }
