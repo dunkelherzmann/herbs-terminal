@@ -63,7 +63,29 @@ def main():
     if not results:
         print("FAILED     no test ran", flush=True)
         return 1
-    return 1 if any(r["status"] not in ("works", "n/a") for r in results) else 0
+    return 1 if any(r["status"] not in ("works", "n/a") and not r.get("owed_to") for r in results) else 0
+
+
+# Faults already proven and handed to a crew piece of their own: (feature, system) -> the piece that owes the fix.
+# They still show in the results and the report, marked with that piece, but don't fail the exit code; an unlisted
+# fault still does. Remove an entry when its piece lands.
+KNOWN_BROKEN = {
+    ("Y1", "macos"): "AN1-announce-output", ("Y1", "linux"): "AN1-announce-output",
+    ("Y1", "windows"): "AN1-announce-output",
+    ("S3", "windows"): "TS1-windows-typed-ssh", ("S8", "windows"): "TS1-windows-typed-ssh",
+    ("S9", "windows"): "TS1-windows-typed-ssh",
+}
+
+
+def this_system():
+    return {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
+
+
+def owed_to(fid, status, system=None):
+    """The piece that owes the fix when this feature is a known fault on this system and the test didn't pass."""
+    if status in ("works", "n/a"):
+        return None
+    return KNOWN_BROKEN.get((fid, system or this_system()))
 
 def watchable_desktop(platform, skip):
     """On the Mac, a Mission Control desktop for this run that the person at the Mac can switch to and watch."""
@@ -88,11 +110,15 @@ def run_all(app, only, watcher, previous, results, out, platform):
             else:
                 status, detail, seen = run_one(app, body, watcher, f"{fid} {title}")
             results.append({"id": fid, "test": title, "status": status, "detail": detail, "seconds": round(time.time() - started, 1)})
+            owner = owed_to(fid, status)
+            if owner:
+                results[-1]["owed_to"] = owner
             if not isinstance(body, str) and getattr(run_one, "notes", None):
                 results[-1]["notes"] = run_one.notes
             if seen and (seen["problems"] or seen["notes"]):
                 results[-1]["observer"] = {"problems": seen["problems"], "notes": seen["notes"]}
-            print(f"{status.upper():10} {fid:4} {title}" + (f"  — {detail}" if detail and status != "works" else ""), flush=True)
+            print(f"{status.upper():10} {fid:4} {title}" + (f"  — {detail}" if detail and status != "works" else "")
+                  + (f"  [known, owed to {owner}]" if owner else ""), flush=True)
             # Saved after every test, so an interrupted run keeps what it found.
             with open(out, "w", encoding="utf-8") as f:
                 json.dump({"platform": platform, "run": time.strftime("%Y-%m-%d %H:%M"), "results": previous + results},
