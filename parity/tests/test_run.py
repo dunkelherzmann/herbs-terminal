@@ -87,5 +87,35 @@ class RelaunchWatched(unittest.TestCase):
         self.assertEqual([p["kind"] for p in seen["problems"]], ["the app ended before the test did"])
 
 
+class ExitCode(unittest.TestCase):
+    """A caller such as `mctl test` reads only the exit code: any result other than 'works' must turn it non-zero."""
+
+    def run_main(self, tests, only=""):
+        import bridge, tempfile
+        from unittest import mock
+        out = os.path.join(tempfile.mkdtemp(), "rust.json")
+        argv = ["run.py", "--no-observe", "--no-desktop", "--out", out] + (["--only", only] if only else [])
+        with mock.patch.object(bridge, "for_platform", lambda *a: FakeApp()), \
+             mock.patch.object(suite, "TESTS", tests), mock.patch.object(sys, "argv", argv), \
+             mock.patch("sys.stdout"):
+            return run.main()
+
+    def test_all_working_exits_0(self):
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)]}), 0)
+
+    def test_a_failure_exits_1(self):
+        def fails(c):
+            raise suite.Outcome("missing", "no such command")
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)], "A2": [("fails", fails)]}), 1)
+
+    def test_an_error_exits_1(self):
+        def errs(c):
+            raise ValueError("boom")
+        self.assertEqual(self.run_main({"A1": [("errs", errs)]}), 1)
+
+    def test_a_run_that_tests_nothing_exits_1(self):
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)]}, only="Z9"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
