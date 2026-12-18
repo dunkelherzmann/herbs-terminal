@@ -272,6 +272,12 @@ class Context:
             raise Outcome("broken", f"AT-SPI couldn't read the window: {error}: {result.stderr.strip()[-300:]}")
         if isinstance(nodes, dict) and nodes.get("error"):
             raise Outcome("broken", f"AT-SPI: {nodes['error']} ({press})")
+        # On Wayland AT-SPI keeps the main window's first size (826 x 519) after the app sizes it to its grid
+        # (AF1-atspi-window-frame): take the size the window draws at from the app.
+        windows = [n for n in nodes if n.get("role") == "Window" and n.get("depth", 0) == 0 and n.get("rect")]
+        size = ((self.state().get("windows") or [{}])[0]).get("size") if windows else None
+        if size:
+            windows[0]["rect"] = windows[0]["rect"][:2] + [round(size[0], 2), round(size[1], 2)]
         return nodes
 
     def unverified(self, reason):

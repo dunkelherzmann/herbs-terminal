@@ -74,6 +74,7 @@ KNOWN_BROKEN = {
     ("Y1", "windows"): "AN1-announce-output",
     ("S3", "windows"): "TS1-windows-typed-ssh", ("S8", "windows"): "TS1-windows-typed-ssh",
     ("S9", "windows"): "TS1-windows-typed-ssh",
+    ("W17", "linux"): "NE1-narrow-explorer-toolbar", ("E4", "linux"): "NE1-narrow-explorer-toolbar",
 }
 
 

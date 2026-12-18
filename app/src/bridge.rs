@@ -991,6 +991,8 @@ fn state(app: &mut HerbsApp) -> Value {
                 "title": title,
                 "subtitle": subtitle,
                 "multiExec": w.multiexec,
+                // The inside's size in points as the window last drew (AT-SPI keeps the first size on Wayland).
+                "size": w.last_inner.map(|s| [s.x, s.y]),
                 "visible": true,
                 "onActiveSpace": true,
                 "excluded": all.iter().enumerate().filter(|(_, (_, p))| w.excluded.contains(p)).map(|(i, _)| i + 1).collect::<Vec<_>>(),
