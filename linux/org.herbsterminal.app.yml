@@ -2,7 +2,7 @@
 # The crates come from linux/vendor (made by that script with `cargo vendor`), so the build needs no network.
 id: org.herbsterminal.app
 runtime: org.gnome.Platform
-runtime-version: '49'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable

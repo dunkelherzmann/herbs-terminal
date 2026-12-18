@@ -1,0 +1,2 @@
+- [ ] 2026-12-19 (Linux): **Installing the Flatpak warned that the GNOME 49 runtime is end-of-life** (since 2026-10-18). The Flatpak now uses GNOME 51, the newest runtime on Flathub.
+  - [ ] Linux

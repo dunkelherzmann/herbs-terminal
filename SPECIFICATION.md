@@ -30,7 +30,7 @@ It covers the everyday features of the stock macOS Terminal and Ptyxis, and adds
   - **Data folder:** `%APPDATA%\HerbsTerminal`, with the same files. An exported logins file gets an access list that lets only your account in.
 - **Linux:**
   - **Building** (on Linux): `linux/scripts/flatpak.sh` vendors the crates and builds the Flatpak
-    (`org.herbsterminal.app`, GNOME 49 runtime) as `dist/Herbs-Terminal-<version>-linux-<arch>.flatpak`; `--install`
+    (`org.herbsterminal.app`, GNOME 51 runtime) as `dist/Herbs-Terminal-<version>-linux-<arch>.flatpak`; `--install`
     installs it for your account, and refuses while a copy of the Flatpak is running. `linux/scripts/portable.sh` builds
     the portable version, one executable (`dist/herbs-terminal-<version>-linux-<arch>`) that runs from any folder and
     needs only glibc and the desktop's graphics libraries.
