@@ -1743,8 +1743,8 @@ impl Window {
         let wake = shared.wake.clone();
         std::thread::spawn(move || {
             let image = prepared.render();
-            let [w, h] = image.size;
-            let bytes: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+            let [w, h] = image.resolution();
+            let bytes: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
             let _ = send.send((w, h, bytes));
             wake();
         });

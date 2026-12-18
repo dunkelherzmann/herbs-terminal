@@ -14,9 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 ht-core = { path = "../core" }
-eframe = { version = "0.37.0", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "clipboard", "wayland", "x11"] }
-egui = { version = "0.37.0", features = ["experimental"] }
-egui_extras = "0.37.0"
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "clipboard", "wayland", "x11"] }
+egui = { version = "0.38.1", features = ["experimental"] }
+egui_extras = "0.38.1"
 alacritty_terminal = "0.26.0"
 arboard = { version = "3.7", features = ["image-data"] }
 rfd = "0.18.0"
@@ -36,7 +36,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 winresource = "0.1"
 
 [dev-dependencies]
-egui_kittest = { version = "0.37.0", features = ["wgpu", "snapshot"] }
+egui_kittest = { version = "0.38.1", features = ["wgpu", "snapshot"] }
 tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]

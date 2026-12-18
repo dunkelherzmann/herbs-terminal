@@ -4125,7 +4125,9 @@ def libraries_loaded(c, pid):
         return sorted(set(re.findall(r"/(?:opt|usr/local|Users)/\S+\.(?:dylib|so)\b", mapped))) or ["/usr/lib/dyld"]
     if c.system == "linux":
         with open(f"/proc/{pid}/maps") as f:
-            return sorted({line.split(None, 5)[5].strip() for line in f if len(line.split(None, 5)) == 6 and ".so" in line})
+            # Shared libraries only: name.so or name.so.N (ld.so.cache is mapped too, and it isn't one).
+            paths = {line.split(None, 5)[5].strip() for line in f if len(line.split(None, 5)) == 6}
+            return sorted(p for p in paths if re.search(r"\.so(\.\d+)*$", p))
     out = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-Process -Id {pid}).Modules | ForEach-Object {{ $_.FileName }}"],
                          capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     return sorted({line.strip() for line in out.splitlines() if line.strip()})

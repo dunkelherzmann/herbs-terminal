@@ -41,8 +41,8 @@ fn printed(lines: usize, name: &str) -> (Harness<'static, State>, ColorImage) {
     h.run();
     let ctx = h.ctx.clone();
     let picture = herbs_terminal::picture::session(&ctx, &h.state().session, &h.state().look);
-    let [w, height] = picture.size;
-    let bytes: Vec<u8> = picture.pixels.iter().flat_map(|p| p.to_array()).collect();
+    let [w, height] = picture.resolution();
+    let bytes: Vec<u8> = picture.pixels().iter().flat_map(|p| p.to_array()).collect();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/pictures");
     std::fs::create_dir_all(&dir).unwrap();
     image::RgbaImage::from_raw(w as u32, height as u32, bytes).unwrap().save(dir.join(format!("{name}.png"))).unwrap();
@@ -87,9 +87,9 @@ impl Lines<'_> {
     }
 
     fn any(&self, line: usize, test: impl Fn(Color32) -> bool) -> bool {
-        let [w, h] = self.picture.size;
+        let [w, h] = self.picture.resolution();
         let top = (self.top + line as f32 * self.height) as usize;
-        (top..(top + self.height as usize).min(h)).any(|y| (0..w).any(|x| test(self.picture.pixels[y * w + x])))
+        (top..(top + self.height as usize).min(h)).any(|y| (0..w).any(|x| test(self.picture.pixels()[y * w + x])))
     }
 
     fn red(&self, line: usize) -> bool {
@@ -111,7 +111,7 @@ fn the_screenshot_holds_the_whole_session_first_line_to_last() {
     let (mut h, picture) = printed(LINES, "screenshot-session");
     common::picture(&mut h, "screenshot-view.png");
     let view = h.render().expect("drawing off screen");
-    let [w, height] = picture.size;
+    let [w, height] = picture.resolution();
     assert!(height > 3 * view.height() as usize, "the picture ({height} px) isn't much taller than the view ({} px)", view.height());
 
     let lines = Lines::of(&h, &picture);
@@ -130,7 +130,7 @@ fn the_screenshot_holds_the_whole_session_first_line_to_last() {
 fn a_session_taller_than_the_limit_keeps_its_newest_lines() {
     const LINES: usize = 1200;
     let (h, picture) = printed(LINES, "screenshot-limit");
-    let height = picture.size[1];
+    let height = picture.resolution()[1];
     assert!(height <= MAX_HEIGHT && height > MAX_HEIGHT - 200, "the picture is {height} px tall, not just under {MAX_HEIGHT}");
     let lines = Lines::of(&h, &picture);
     let fit = ((height as f32 - 2.0 * lines.top) / lines.height).round() as usize;
@@ -162,7 +162,7 @@ fn the_visible_screen_picture_holds_only_the_lines_in_view() {
     let ppp = ctx.pixels_per_point();
     let cell = termview::cell_size(&ctx, &h.state().look.font());
     let picture = herbs_terminal::picture::screen(&ctx, &h.state().session, &h.state().look);
-    assert_eq!(picture.size[1], ((rows as f32 * cell.y + 2.0 * PAD_Y) * ppp).ceil() as usize, "the picture isn't one screen tall");
+    assert_eq!(picture.resolution()[1], ((rows as f32 * cell.y + 2.0 * PAD_Y) * ppp).ceil() as usize, "the picture isn't one screen tall");
     let lines = Lines::of(&h, &picture);
     // The newest lines: LAST LINE on the screen's second-to-last row (the shell's cursor sits on the last).
     assert!(lines.green(rows - 2), "the last line printed isn't in the picture");

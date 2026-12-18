@@ -739,8 +739,8 @@ fn shown_explorer(w: &mut Window) -> Option<&mut crate::explorer::Explorer> {
 
 /// Writes a window's picture as a PNG, beside the target first and then renamed, so the runner never reads half a file.
 fn save_picture(image: &egui::ColorImage, path: &std::path::Path) {
-    let [w, h] = image.size;
-    let bytes: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+    let [w, h] = image.resolution();
+    let bytes: Vec<u8> = image.pixels().iter().flat_map(|c| c.to_array()).collect();
     if let Some(buffer) = image::RgbaImage::from_raw(w as u32, h as u32, bytes) {
         let partial = path.with_extension("part");
         if buffer.save_with_format(&partial, image::ImageFormat::Png).is_ok() {
