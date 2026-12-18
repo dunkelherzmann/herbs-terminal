@@ -616,8 +616,15 @@ def _(c):
             x, y, w, h = on_window(nodes, control)
             c.bridge.call("pointer", kind="move", x=x + w / 2, y=y + h / 2)
             time.sleep(0.9)
-            hint = next(((t, r) for t, r in shown() if control["help"].strip() in t), None)
-            c.expect(hint, f"pointing at {control['identifier']} for 0.9 s shows no hover text {control['help']!r}")
+            texts = shown()
+            # The tree's help text ends with the shortcut ("Shortcut: Ctrl+Shift+T."), which the hover text shows
+            # in its first line instead.
+            words = re.sub(r"\s*Shortcut: [^\n]*$", "", control["help"].strip())
+            hint = next(((t, r) for t, r in texts if words in t), None)
+            if not hint:
+                c.picture(f"W17-{control['identifier']}-miss")
+            c.expect(hint, f"pointing at {control['identifier']} for 0.9 s shows no hover text {control['help']!r}"
+                           f" (texts in the tree: {[t[:40] for t, _ in texts][:12]})")
             hx, hy, hw, hh = on_window(nodes, {"rect": hint[1]})
             width, height = window_rect(nodes)[2:]
             c.expect(hx >= 0 and hy >= 0 and hx + hw <= width and hy + hh <= height, f"{control['identifier']}'s hover text is cut off by the window")
@@ -632,7 +639,8 @@ def _(c):
                  "the hover text is in the tree but not in the picture")
         c.bridge.call("pointer", kind="move", x=width / 2, y=height - 60)
         time.sleep(0.6)
-        c.expect(not any(last["help"].strip() in t for t, _ in shown()), "the hover text stays after the pointer left")
+        c.expect(not any(re.sub(r"\s*Shortcut: [^\n]*$", "", last["help"].strip()) in t for t, _ in shown()),
+                 "the hover text stays after the pointer left")
         return len(controls)
     count = hover(("toolbar.newTab", "toolbar.connect", "toolbar.mainMenu"), "toolbar.")
     count += hover(("tabStrip.tab.1", "tabStrip.tab.2"), "tabStrip.tab.")
@@ -1081,11 +1089,13 @@ class Grid:
                 f.write("printf '\\033[2J\\033[H'\n" + "".join(f"printf '{line}\\n'\n" for line in lines))
             c.run(f"sh {script}", settle=1.5)
         else:
-            # Command Prompt has no sh: `type` prints the escapes as bytes, in UTF-8 for the wide characters.
+            # Command Prompt has no sh: `type` prints the file. Written as UTF-16 with its byte-order mark, `type`
+            # hands the console the characters themselves; UTF-8 bytes come out as code-page mojibake even after
+            # `chcp 65001`, so the wide characters never reach the app.
             script = os.path.join(c.app.home, name + ".txt")
-            with open(script, "w", encoding="utf-8", newline="") as f:
+            with open(script, "w", encoding="utf-16", newline="") as f:
                 f.write(("\\033[2J\\033[H" + "".join(line + "\r\n" for line in lines)).replace("\\033", "\x1b"))
-            c.run("", f"chcp 65001 >nul & type {script}", settle=1.5)
+            c.run("", f"type {script}", settle=1.5)
         p = self.p = c.picture(name)
         marks = [(x, y) for y in range(0, p.height, 2) for x in range(0, p.width, 2) if png.near(p.pixel(x, y), MAGENTA, 40)]
         c.expect(marks, "the full-color markers aren't in the picture")
@@ -1162,7 +1172,9 @@ def _(c):
     c.expect(g.ink(first) > 20 and g.ink(second) > 20 and first != second, "the wide characters are missing or drawn alike (boxes)")
     c.expect(g.ink(g.cell(0, 3)) > 8 and g.ink(g.cell(1, 3)) > 8, "a wide character doesn't fill its two columns")
     inked = lambda row: {i for line in g.cell(4, row) for i, q in enumerate(line) if g.inked(q)}
-    c.expect(inked(3) == inked(5), "the | after two wide characters isn't in the fifth column, where it is after four letters")
+    c.expect(inked(3) == inked(5), "the | after two wide characters isn't in the fifth column, where it is after four letters"
+                                   f" (inked pixel columns of cell 5: {sorted(inked(3))} after them, {sorted(inked(5))} after the letters;"
+                                   f" cells 4 and 6 hold {g.ink(g.cell(3, 3))} and {g.ink(g.cell(5, 3))} pixels)")
     above = g.ink(g.cell(0, 2, 4))
     c.expect(not above, f"the wide characters are drawn up into the row above them ({above} pixels)")
     ink = [i for i, row in enumerate(g.cell(0, 3, 4)) if any(g.inked(q) for q in row)]
@@ -2659,6 +2671,8 @@ def _(c):
         sources.append(slow_source(c, fifo))
         upload(c, [sources[-1].path])
         s = c.until(lambda s: [t["state"] for t in c.tab(s)["explorer"]["transfers"]].count("running") == 1, "expected a second upload running", timeout=20)
+        # Only an upload that is reading can stop reading: on Windows "running" comes before the first read.
+        c.until(lambda s: len(sources[2].sent) >= 2 * SlowSource.STEP, "expected the last upload to read the source", timeout=10)
         c.expect(len(c.tab(s)["explorer"]["transfers"]) >= 3, f"expected finished transfers to clear, saw {c.tab(s)['explorer']['transfers']}")
         click(c, c.tab(s)["explorer"]["clearFinished"])
         s = c.until(lambda s: [t["state"] for t in c.tab(s)["explorer"]["transfers"]] == ["running"],
@@ -4123,7 +4137,7 @@ def processes(system):
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     k.OpenProcess.restype = wintypes.HANDLE
-    snap, entry, found = k.CreateToolhelp32Snapshot(2, 0), Entry(), []
+    snap, entry, found, born = k.CreateToolhelp32Snapshot(2, 0), Entry(), [], {}
     entry.size = ctypes.sizeof(Entry)
     more = k.Process32FirstW(snap, ctypes.byref(entry))
     while more:
@@ -4133,11 +4147,16 @@ def processes(system):
             buffer, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
             if k.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
                 path = buffer.value
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if k.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+                born[str(entry.pid)] = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
             k.CloseHandle(handle)
         found.append((str(entry.pid), str(entry.parent), path))
         more = k.Process32NextW(snap, ctypes.byref(entry))
     k.CloseHandle(snap)
-    return found
+    # Windows keeps a process's parent id after the parent ends, and may give that id to a later process: a parent
+    # started after its "child" is such a reused id, not the parent.
+    return [(pid, "" if born.get(parent, 0) > born.get(pid, 1 << 63) else parent, path) for pid, parent, path in found]
 
 def libraries_loaded(c, pid):
     """The libraries mapped into the running program."""
