@@ -472,10 +472,12 @@ fn narrow_window_keeps_every_control_and_the_path() {
                 assert!(shown.left() - margin.left as f32 >= 0.0 && shown.right() + margin.right as f32 <= width, "{label}'s hover text at {shown:?} runs out of a window {width} points wide");
                 let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
                 let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
-                // Each line is a row of its own (none wraps again: rows are about 15.5 points apart), and a long
+                // Each line, blank ones too, is exactly one row of the hover text's font (none wraps again), and a long
                 // path breaks only after a separator, never inside a folder's name.
-                let rows = text.lines().filter(|l| !l.is_empty()).count() as f32 + 0.5 * text.lines().filter(|l| l.is_empty()).count() as f32;
-                assert!(shown.height() / rows < 18.0, "{label}'s hover text wraps inside a line: {text:?} is {} points high", shown.height());
+                let font = egui::TextStyle::Body.resolve(&harness.ctx.global_style());
+                let row = harness.ctx.fonts_mut(|f| f.row_height(&font));
+                let rows = text.lines().count() as f32;
+                assert!((shown.height() - rows * row).abs() < row / 2.0, "{label}'s hover text wraps inside a line: {text:?} is {} points high, {rows} rows of {row}", shown.height());
                 if name == "crumb" {
                     let lines: Vec<&str> = text.lines().collect();
                     assert!(lines.len() >= 4 && lines[lines.len() - 2].is_empty(), "the test's path needs two lines at {width} points, then a blank line before the hint: {text:?}");
