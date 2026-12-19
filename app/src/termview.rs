@@ -236,6 +236,7 @@ fn announce(ui: &egui::Ui, id: egui::Id, at: Pos2, heard: &Heard) {
     ui.ctx().accesskit_node_builder(id, |node| {
         node.set_role(egui::accesskit::Role::Status);
         node.set_live(egui::accesskit::Live::Polite);
+        node.set_author_id("terminal.announcement");
         node.set_label(heard.announcement.as_str());
     });
 }

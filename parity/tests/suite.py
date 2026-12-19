@@ -3954,6 +3954,9 @@ def _(c):
     pane = c.until(lambda s: "NEWLINE7" in (c.pane(s).get("announcement") or ""), "new output isn't announced")
     announcement = c.pane(pane)["announcement"]
     c.expect("echo" not in announcement, f"the announcement repeats the typed command: {announcement!r}")
+    # Screen readers get it from a live region of its own, not only the bridge.
+    live = uia_node(c.uia(need=("terminal.announcement",)), "terminal.announcement")
+    c.expect(live and "NEWLINE7" in (live.get("name") or ""), f"the announcement isn't a live region screen readers see: {live!r}")
 
 
 @test("Y1", "Hints name this computer and its keys: Show File Explorer, the find bar's buttons and options")
