@@ -94,6 +94,10 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
             // The row keeps its height whichever control the pointer is on.
             let (b, f) = (harness.get_by_label("Sign In").rect(), harness.get_by_label("Password").rect());
             assert_eq!((b.top(), b.bottom(), f.top(), f.bottom()), (button.top(), button.bottom(), field.top(), field.bottom()), "the row stays put on hover over {control}");
+            // The hover text is also each control's accessible description.
+            let node = harness.get_by_label(control);
+            let description = egui_kittest::kittest::NodeT::accesskit_node(&node).description().map(|d| d.to_string());
+            assert!(description.as_deref().is_some_and(|d| d.starts_with(if control == "Sign In" { "Log the explorer in" } else { "Your password on" })), "{control}'s description is {description:?}");
             if control == "Sign In" {
                 // Under the bar, ending at Sign In's right edge, no wider than the bar.
                 let tip = harness.get_by_label_contains("Log the explorer in").rect();

@@ -2489,6 +2489,7 @@ impl Explorer {
                 tip.popup = tip.popup.align(egui::RectAlign::BOTTOM_START).align_alternatives(&[egui::RectAlign::TOP_START]);
                 tip.show(|ui| ui.label(hint.as_str()));
             }
+            describe(&field, &hint);
             if prompt.focus {
                 field.request_focus();
                 prompt.focus = false;
@@ -2503,6 +2504,7 @@ impl Explorer {
                 tip.popup = tip.popup.align(egui::RectAlign::BOTTOM_END).align_alternatives(&[egui::RectAlign::TOP_END]);
                 tip.show(|ui| ui.label("Log the explorer in with this password."));
             }
+            describe(&sign_in, "Log the explorer in with this password.");
             if sign_in.clicked() {
                 submit = true;
             }
@@ -3113,6 +3115,14 @@ fn place_row(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, name: &str, path: &
     // A list item, not a button: Windows reports "selected" only for list items, tabs and the like.
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, current, name));
     response.on_hover_text(format!("{name}\nOpen {path}"))
+}
+
+/// The hover text as the control's accessible description, as egui's own `on_hover_text` sets it (a hover text placed
+/// by hand through `Tooltip` sets none).
+fn describe(response: &egui::Response, text: &str) {
+    if response.ctx.has_accesskit_node(response.id) {
+        response.ctx.accesskit_node_builder(response.id, |node| node.set_description(text));
+    }
 }
 
 /// `text` shortened at its end with "…" until it fits `width` points in `font`.
