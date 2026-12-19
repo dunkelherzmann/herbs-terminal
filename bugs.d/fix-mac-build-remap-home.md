@@ -1,0 +1,2 @@
+- [x] 2026-12-19 (Mac, *found in the scan after Contacts Optimizer 0.3.0*): **The Mac program named my home folder.** Panic messages keep the source files' paths, so v1.2.1's herbs-terminal held `/Users/<me>/...` paths. `macos/scripts/build.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first).
+  - [x] Mac

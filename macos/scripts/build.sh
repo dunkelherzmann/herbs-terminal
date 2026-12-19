@@ -22,7 +22,9 @@ APP_BUNDLE="$ROOT_DIR/dist/$DISPLAY_NAME.app"
 CONTENTS="$APP_BUNDLE/Contents"
 
 cd "$ROOT_DIR"
-cargo build --release --locked -p herbs-terminal
+# Panic messages keep the source paths: name the toolchain and this checkout without the home folder.
+RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup --remap-path-prefix=$ROOT_DIR=/build" \
+  cargo build --release --locked -p herbs-terminal
 
 rm -rf "$APP_BUNDLE"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
