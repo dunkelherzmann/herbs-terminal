@@ -1,0 +1,4 @@
+- [ ] 2026-12-19 (Windows, *found in review*: the Designer, NE6's narrow pictures): **The explorer's path still showed a folder as one letter on Windows.** At 605 points Windows showed "… › P… › terminal › sub" while the Mac and Linux showed "… › terminal › sub": Windows' font left just enough room for "P…". Once the nearest folder reads whole, a farther folder down to its first letter now folds into the "…" too, so every system shows the same path, and the narrow-window test checks that no folder shows as one letter beside a whole "terminal". <!-- humanize: ok -->
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows

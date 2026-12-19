@@ -2248,7 +2248,8 @@ impl Explorer {
     /// before the current one to their first letters and "…", the farthest first, as the Mac's Finder does in its path
     /// bar; when that isn't enough, the farthest folders fold into one "…" button whose menu lists them (as Finder,
     /// Files and File Explorer do). Folding goes further rather than leave every folder before the current one at one
-    /// letter, so the nearest keeps its name. No button is ever drawn cut off.
+    /// letter, so the nearest keeps its name; once it does, no farther folder shows as its first letter alone. No button
+    /// is ever drawn cut off.
     fn breadcrumb(&self, ui: &mut egui::Ui, rect: Rect, chrome: &Chrome) -> Option<String> {
         let segments = crumbs(&self.host, &self.folder);
         if segments.is_empty() {
@@ -2327,6 +2328,17 @@ impl Explorer {
             if let Some((more, (better, _))) = pick {
                 folded = *more;
                 laid = better.clone();
+            }
+        }
+        // Once the nearest folder reads whole, a farther one down to its first letter folds into "…" too: "P…" tells
+        // nothing the menu doesn't, and how far a path shortens before it folds shouldn't depend on the system's font.
+        if over <= 0.0 && last >= 2 && whole(&laid, last - 1) {
+            if let Some(farthest) = (folded..last - 1).rev().find(|&index| one_letter(&laid, index)) {
+                let (more, less) = fit(farthest + 1);
+                if less <= 0.0 && whole(&more, last - 1) {
+                    folded = farthest + 1;
+                    laid = more;
+                }
             }
         }
         if over > 0.0 {

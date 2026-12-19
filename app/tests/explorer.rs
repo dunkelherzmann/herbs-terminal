@@ -473,6 +473,15 @@ fn narrow_window_keeps_every_control_and_the_path() {
         if width == 605.0 {
             assert_eq!(shown_of(parent).as_deref(), Some(parent), "terminal isn't whole at 605 points: {crumbs:?}");
         }
+        // Once terminal reads whole, a farther folder down to its first letter folds into "…" instead, so every system
+        // shows the same path.
+        if shown_of(parent).as_deref() == Some(parent) {
+            for crumb in &crumbs {
+                let (name, shown) = (crumb["name"].as_str().unwrap(), crumb["shown"].as_str().unwrap());
+                let first: String = name.chars().take(1).collect();
+                assert!(name.chars().count() <= 1 || shown != format!("{first}…"), "{name} shows as {shown:?} beside a whole {parent} at {width} points: {crumbs:?}");
+            }
+        }
         let all = deep.components().count();
         if crumbs.len() < all {
             let folded = harness.get_by_label("Earlier folders").rect();
