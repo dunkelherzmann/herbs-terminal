@@ -26,7 +26,7 @@ checking, with an error and with the pointer over each control).
 - The field and **Sign In** share their top and bottom; the row's height comes from the font, so Windows' taller
   font fits in every state.
 - While it checks, the field and **Sign In** are disabled: drawn at 80% opacity, the field keeping its own
-  resting fill at that opacity, as libadwaita's disabled entries do, so its box stays visible on every system, with no outline where the field has no edge at rest (GNOME), its hint the same grey as at rest, every label at least 4.5:1. A spinner and **Signing in…** show
+  resting fill, faded to that opacity (libadwaita's disabled entries keep theirs too), so its box stays visible on every system, with no outline where the field has no edge at rest (GNOME), its hint the same grey as at rest, every label at least 4.5:1. A spinner and **Signing in…** show
   below.
 - A refused password puts the error line above the field.
 - Text fields keep their size and their text's place when hovered or focused; only the edge turns the accent colour.
