@@ -456,6 +456,8 @@ pub struct Explorer {
     /// The path's segments as last drawn: name, folder, place on screen (the test bridge clicks them), the text shown
     /// and where its letters' ink sits (so a test can measure the text's place in its button).
     crumbs_drawn: std::cell::RefCell<Vec<Crumb>>,
+    /// The "…" button for the folded folders as last drawn, and where its dots' ink sits.
+    fold_drawn: std::cell::Cell<Option<(Rect, Rect)>>,
     /// Where "Open with Administrator Mode…" was last drawn, while a folder can't be listed (for the test bridge).
     admin_offer_drawn: Option<Rect>,
     clear_drawn: Option<Rect>,
@@ -536,6 +538,7 @@ impl Explorer {
             location: None,
             focus_location: false,
             crumbs_drawn: Default::default(),
+            fold_drawn: Default::default(),
             admin_offer_drawn: None,
             clear_drawn: None,
             rename: None,
@@ -848,6 +851,7 @@ impl Explorer {
             "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown, ink, cap)| {
                 serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()], "cap": [cap.min.x, cap.min.y, cap.width(), cap.height()]})
             }).collect::<Vec<_>>(),
+            "fold": self.fold_drawn.get().map(|(r, ink)| serde_json::json!({"rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()]})),
             // The bridge's words: running, completed, cancelled, or "failed: why".
             "transfers": self.transfers.iter().map(|t| {
                 let state = match &t.state {
@@ -2258,6 +2262,7 @@ impl Explorer {
         let mut chosen = None;
         let mut drawn = self.crumbs_drawn.borrow_mut();
         drawn.clear();
+        self.fold_drawn.set(None);
         let chevron = |x: &mut f32| {
             // A tall thin chevron, 3.5 by 11.5 points, as the original's path bar draws it.
             let c = pos2(*x + CHEVRON / 2.0 - 1.0, rect.center().y);
@@ -2296,7 +2301,14 @@ impl Explorer {
                 let response = ui.interact(segment, self.id.with("crumbs-folded"), Sense::click());
                 let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
                 painter.rect_filled(segment, 4.0, fill);
-                painter.galley(place(segment, &galley).0, galley, chrome.text);
+                // A lone "…" has no capitals to line up with: its dots are centred in the button, as the round
+                // buttons' glyphs are.
+                let dots = ink(&galley);
+                let pos = if dots.is_finite() { pos2(segment.left() + 4.0, segment.center().y - dots.center().y) } else { place(segment, &galley).0 };
+                let ppp = ui.ctx().pixels_per_point();
+                let pos = pos2(pos.x, (pos.y * ppp).round() / ppp);
+                self.fold_drawn.set(Some((segment, dots.translate(pos.to_vec2()))));
+                painter.galley(pos, galley, chrome.text);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
                 let list = segments[..folded].iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\n");
                 let response = response.on_hover_text(format!("{list}\n\nClick to open one of these folders."));

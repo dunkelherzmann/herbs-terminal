@@ -1,4 +1,4 @@
-- [ ] 2026-12-19 (all systems, *found in review*: the Designer, NE3's narrow pictures): **The path's folder names sat off centre in their buttons.** They were centred on the font's line, whose room below the letters differs by system font, so they sat 1 pt low on Windows, half a point low on the Mac and 0.75 pt high on Linux. Each name now centres a capital letter's height in its button, so all of them share one baseline, and the narrow pictures' test checks it on every system. <!-- humanize: ok -->
-  - [ ] Mac
-  - [ ] Linux
-  - [ ] Windows
+- [x] 2026-12-19 (all systems, *found in review*: the Designer, NE3's narrow pictures): **The path's folder names sat off centre in their buttons.** They were centred on the font's line, whose room below the letters differs by system font, so they sat 1 pt low on Windows, half a point low on the Mac and 0.75 pt high on Linux. Each name now centres a capital letter's height in its button, so all of them share one baseline; the "…" button for the folded folders centres its dots. The narrow pictures' test checks both on every system. <!-- humanize: ok -->
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows

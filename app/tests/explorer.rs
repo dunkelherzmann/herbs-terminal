@@ -391,8 +391,16 @@ fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
     let mut controls = Vec::new();
     let ppp = harness.ctx.pixels_per_point() as f64;
     walk(egui_kittest::kittest::NodeT::accesskit_node(&harness.root()), ppp, &mut controls);
-    let crumbs = harness.state_mut().explorer.bridge_state()["crumbs"].clone();
+    let state = harness.state_mut().explorer.bridge_state();
+    let crumbs = state["crumbs"].clone();
     centred_on_letters(&crumbs, name);
+    // The folded folders' "…" has no capitals to line up with: its dots are centred in their button.
+    if let Some(fold) = state["fold"].as_object() {
+        let rect = |key: &str| -> Vec<f32> { fold[key].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect() };
+        let (button, dots) = (rect("rect"), rect("ink"));
+        let (above, below) = (dots[1] - button[1], button[1] + button[3] - dots[1] - dots[3]);
+        assert!((above - below).abs() <= 0.5, "the \"…\" button's dots sit {above} below its top and {below} above its bottom in {name}");
+    }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/pictures");
     let json = serde_json::json!({"controls": controls, "crumbs": crumbs});
     std::fs::write(dir.join(format!("{name}.controls.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
