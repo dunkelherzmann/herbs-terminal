@@ -18,8 +18,15 @@ $patch = if ($since) { (git rev-list --count "$since..HEAD").Trim() } else { '0'
 $version = "$base.$patch"
 $env:HT_VERSION = $version
 
+# Panic messages keep the source paths: name the toolchain and this checkout without the home folder.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+$rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { "$env:USERPROFILE\.rustup" }
+$rustflags = $env:RUSTFLAGS
+$env:RUSTFLAGS = "$rustflags --remap-path-prefix=$cargoHome=/cargo --remap-path-prefix=$rustupHome=/rustup --remap-path-prefix=$root=/build".Trim()
 cargo build --release --locked -p herbs-terminal
-if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+$built = $LASTEXITCODE
+$env:RUSTFLAGS = $rustflags
+if ($built -ne 0) { throw 'The build failed.' }
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 $exe = Join-Path $dist 'HerbsTerminal.exe'

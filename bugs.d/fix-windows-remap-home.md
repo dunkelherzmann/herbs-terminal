@@ -1,0 +1,2 @@
+- [x] 2026-12-19 (Windows, *found while releasing 1.2.53*): **The Windows program named my home folder.** Like the Mac and Linux ones, 1.2.53's `Herbs-Terminal-1.2.53-Windows-portable.exe` (the same program the Setup installs) held `C:\Users\<me>\...` paths 950 times, from panic messages (the earlier scan had missed them). `windows/scripts/build.ps1` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first). The next release carries it.
+  - [x] Windows
