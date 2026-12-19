@@ -2464,10 +2464,11 @@ impl Explorer {
             // light mode that grey is under 4.5:1 on the field. While it checks, the field is disabled: it keeps its
             // own resting fill, drawn at the theme's disabled opacity as libadwaita's disabled entries are, so its box
             // stays visible on every system (GNOME's window colour would leave it at about 1.05:1); its hint starts
-            // further out to end up the resting hint's grey, at least 4.5:1 on that faded fill.
+            // further out to end up about the resting hint's grey, at least 4.5:1 on that faded fill (GNOME's dark
+            // field, the lightest, needs the dark grey at 0xC8).
             let dark = ui.visuals().dark_mode;
             if prompt.checking {
-                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(if dark { 0xB4 } else { 0x40 }));
+                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(if dark { 0xC8 } else { 0x40 }));
             } else if !dark {
                 ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66));
             }
