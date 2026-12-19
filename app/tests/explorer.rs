@@ -46,9 +46,13 @@ fn trash_in(dir: &Path) -> Arc<dyn ht_core::fileops::Trash> {
 }
 
 fn harness(dir: &Path, explorer: Explorer, dark: bool) -> Harness<'static, State> {
+    sized(dir, explorer, dark, [826.0, 487.0])
+}
+
+fn sized(dir: &Path, explorer: Explorer, dark: bool, size: [f32; 2]) -> Harness<'static, State> {
     let state = State { shared: shared_in(dir), explorer, actions: Vec::new(), dark };
     let mut harness = Harness::builder()
-        .with_size([826.0, 487.0])
+        .with_size(size)
         .with_pixels_per_point(2.0)
         .with_step_dt(1.0 / 60.0)
         .renderer(common::gpu())
@@ -364,4 +368,36 @@ fn light_look() {
     let mut harness = harness(&dir, Explorer::new(dir.display().to_string()), false);
     harness.run();
     picture(&mut harness, "light-explorer.png");
+}
+
+/// A narrow window (Linux opens at 80 x 24, 605 points wide, and the window can be made narrower still) keeps every
+/// toolbar control inside it: the buttons that don't fit move into File Actions, and the path shows each folder.
+#[test]
+fn narrow_window_keeps_every_control_and_the_path() {
+    let parent = "terminal";
+    for width in [605.0, herbs_terminal::titlebar::min_window_width()] {
+        let dir = temp_dir(&format!("narrow-{}", width as u32));
+        let deep = dir.join("Projects").join("terminal").join("sub");
+        std::fs::create_dir_all(&deep).unwrap();
+        let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), true, [width, 423.0]);
+        harness.run();
+        for label in ["Back", "Forward", "Parent folder", "Home folder", "File actions"] {
+            let found = harness.get_by_label(label).rect();
+            assert!(found.left() >= 0.0 && found.right() <= width, "{label} at {found:?} isn't inside a window {width} points wide");
+        }
+        // The parent folder's segment shows, so a click can open it (the path isn't cut down to its last folder).
+        let crumb = harness.get_by_label(parent).rect();
+        assert!(crumb.width() >= 12.0 && crumb.left() >= 0.0 && crumb.right() <= width, "{parent}'s segment at {crumb:?} at {width} points");
+        picture(&mut harness, &format!("explorer-narrow-{}.png", width as u32));
+        // What the toolbar has no room for is in File Actions.
+        harness.get_by_label("File actions").click();
+        harness.run();
+        for entry in ["Open Location…", "Bookmark This Folder", "Show Hidden Files"] {
+            assert!(harness.query_by_label(entry).is_some(), "File Actions has no {entry} at {width} points");
+        }
+        picture(&mut harness, &format!("explorer-narrow-{}-actions.png", width as u32));
+        harness.get_by_label("Show Hidden Files").click();
+        harness.run();
+        assert!(harness.state().explorer.show_hidden(), "Show Hidden Files from File Actions didn't show them");
+    }
 }

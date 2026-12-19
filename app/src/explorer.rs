@@ -32,6 +32,8 @@ use crate::window::Shared;
 const SIDE: f32 = 170.0;
 const ROW: f32 = 24.0;
 const NAV: f32 = 40.0;
+/// The least room the path keeps in the explorer's toolbar before its buttons give way to it.
+const PATH_ROOM: f32 = 150.0;
 const STATUS: f32 = 22.0;
 const LIGHT_ICONS: &str = "icons-light";
 
@@ -789,6 +791,10 @@ impl Explorer {
     /// Selects the rows with these names.
     pub fn select(&mut self, names: &[&str]) {
         self.selected = self.visible().iter().filter(|i| names.contains(&i.name.as_str())).map(|i| i.name.clone()).collect();
+    }
+
+    pub fn show_hidden(&self) -> bool {
+        self.show_hidden
     }
 
     pub fn selection(&self) -> Vec<String> {
@@ -1978,9 +1984,25 @@ impl Explorer {
         if b(&mut row, icons::HOUSE, "Home folder", "Home (⇧⌘H)\nGo to your home folder.", 42.0, true, None).clicked() {
             acts.push(Act::Home);
         }
-        // The trailing buttons take their room first; the location fills what is left.
-        let trailing = 40.0 + 38.0 + 44.0 + 38.0 + if self.admin_target().is_some() { 37.0 + 4.0 } else { 0.0 } + 39.0 + 5.0 * 4.0;
-        let room = (row.available_width() - trailing).max(40.0);
+        // The trailing buttons take their room first; the location fills what is left. In a narrow window the buttons
+        // give way in this order, each moving into File Actions, until the path has PATH_ROOM (as the Mac's Finder
+        // moves toolbar items it can't fit into a menu). File Actions itself always stays.
+        let mut shown = vec![(Act::Location, 40.0), (Act::Reload, 38.0), (Act::Hidden, 44.0), (Act::Bookmark, 38.0)];
+        if self.admin_target().is_some() {
+            shown.push((Act::Admin, 37.0));
+        }
+        let trailing = |shown: &[(Act, f32)]| shown.iter().map(|(_, w)| w + 4.0).sum::<f32>() + 39.0 + 4.0;
+        let mut moved = Vec::new();
+        for act in [Act::Location, Act::Bookmark, Act::Hidden, Act::Reload, Act::Admin] {
+            if row.available_width() - trailing(&shown) >= PATH_ROOM {
+                break;
+            }
+            if let Some(at) = shown.iter().position(|(a, _)| *a == act) {
+                shown.remove(at);
+                moved.push(act);
+            }
+        }
+        let room = (row.available_width() - trailing(&shown)).max(40.0);
         let (loc_rect, _) = row.allocate_exact_size(vec2(room, 24.0), Sense::hover());
         let mut loc = row.new_child(egui::UiBuilder::new().max_rect(loc_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
         if let Some(text) = &mut self.location {
@@ -2009,10 +2031,11 @@ impl Explorer {
         } else if let Some(path) = self.breadcrumb(&mut loc, loc_rect, chrome) {
             self.visit(&path);
         }
-        if b(&mut row, crate::widgets::TEXT_CURSOR_GLYPH, "Edit location", "Open Location (⌘L)\nType a path to go to: absolute, ~/… or relative to this folder.", 40.0, true, None).clicked() {
+        let has = |act: Act| !moved.contains(&act);
+        if has(Act::Location) && b(&mut row, crate::widgets::TEXT_CURSOR_GLYPH, "Edit location", "Open Location (⌘L)\nType a path to go to: absolute, ~/… or relative to this folder.", 40.0, true, None).clicked() {
             acts.push(Act::Location);
         }
-        if b(&mut row, icons::ARROW_CLOCKWISE, "Reload", "Reload (⌘R)\nList this folder again to pick up changes.", 38.0, true, None).clicked() {
+        if has(Act::Reload) && b(&mut row, icons::ARROW_CLOCKWISE, "Reload", "Reload (⌘R)\nList this folder again to pick up changes.", 38.0, true, None).clicked() {
             acts.push(Act::Reload);
         }
         let hidden_hint = if self.show_hidden {
@@ -2020,7 +2043,7 @@ impl Explorer {
         } else {
             "Show Hidden Files (⇧⌘.)\nAlso list items whose names start with a dot."
         };
-        if b(&mut row, icons::EYE, "Show hidden files", hidden_hint, 44.0, true, Some(self.show_hidden)).clicked() {
+        if has(Act::Hidden) && b(&mut row, icons::EYE, "Show hidden files", hidden_hint, 44.0, true, Some(self.show_hidden)).clicked() {
             acts.push(Act::Hidden);
         }
         let marked = self.bookmarks.contains(&self.bookmark_key, &self.folder);
@@ -2029,10 +2052,10 @@ impl Explorer {
         } else {
             "Bookmark This Folder (⌥⌘D)\nAdd it to the side pane's Bookmarks."
         };
-        if b(&mut row, icons::BOOKMARK_SIMPLE, "Bookmark", mark_hint, 38.0, true, Some(marked)).clicked() {
+        if has(Act::Bookmark) && b(&mut row, icons::BOOKMARK_SIMPLE, "Bookmark", mark_hint, 38.0, true, Some(marked)).clicked() {
             acts.push(Act::Bookmark);
         }
-        if self.admin_target().is_some() {
+        if self.admin_target().is_some() && has(Act::Admin) {
             let on = self.admin.is_some();
             let hint = if on {
                 "Leave Administrator Mode\nGo back to working with your own account's access."
@@ -2057,7 +2080,7 @@ impl Explorer {
         );
         egui::Popup::menu(&menu).show(|ui| {
             ui.set_min_width(220.0);
-            if let Some(act) = self.actions_menu(ui) {
+            if let Some(act) = self.actions_menu(ui, &moved) {
                 acts.push(act);
             }
         });
@@ -2066,7 +2089,8 @@ impl Explorer {
         }
     }
 
-    fn actions_menu(&self, ui: &mut egui::Ui) -> Option<Act> {
+    /// File Actions; `moved` are the toolbar's buttons a narrow window has no room for, listed first.
+    fn actions_menu(&self, ui: &mut egui::Ui, moved: &[Act]) -> Option<Act> {
         let mut chosen = None;
         let transfer_help = if self.host == Host::Local {
             "Connect this tab via SSH first. The explorer then shows the remote host, where you can upload and download."
@@ -2076,7 +2100,11 @@ impl Explorer {
         let delete_help = if self.channel().is_some() { "Delete the selected items permanently (asks first)." } else { TRASH_HINT };
         let undo = self.log.undo_title();
         let redo = self.log.redo_title();
-        let entries: [Option<(String, &str, &str, Act)>; 14] = [
+        let mut entries: Vec<Option<(String, &str, &str, Act)>> = moved.iter().filter_map(|act| self.moved_entry(act)).map(Some).collect();
+        if !entries.is_empty() {
+            entries.push(None);
+        }
+        entries.extend([
             Some(("Upload File/Folder…".into(), "", transfer_help, Act::Upload)),
             Some(("Download File/Folder…".into(), "", transfer_help, Act::Download)),
             None,
@@ -2091,7 +2119,7 @@ impl Explorer {
             None,
             Some(("Find".into(), "⌘F", "Filter this folder by name.", Act::Find)),
             None,
-        ];
+        ]);
         for entry in entries.into_iter() {
             match entry {
                 None => {
@@ -2112,6 +2140,23 @@ impl Explorer {
         chosen
     }
 
+    /// A toolbar button's entry in File Actions, for a window too narrow to show the button.
+    fn moved_entry(&self, act: &Act) -> Option<(String, &'static str, &'static str, Act)> {
+        Some(match act {
+            Act::Location => ("Open Location…".into(), "⌘L", "Type a path to go to: absolute, ~/… or relative to this folder.", Act::Location),
+            Act::Reload => ("Reload".into(), "⌘R", "List this folder again to pick up changes.", Act::Reload),
+            Act::Hidden if self.show_hidden => ("Hide Hidden Files".into(), "⇧⌘.", "Stop showing items whose names start with a dot.", Act::Hidden),
+            Act::Hidden => ("Show Hidden Files".into(), "⇧⌘.", "Also list items whose names start with a dot.", Act::Hidden),
+            Act::Bookmark if self.bookmarks.contains(&self.bookmark_key, &self.folder) => {
+                ("Remove Bookmark".into(), "⌥⌘D", "Take this folder out of the side pane's Bookmarks.", Act::Bookmark)
+            }
+            Act::Bookmark => ("Bookmark This Folder".into(), "⌥⌘D", "Add it to the side pane's Bookmarks.", Act::Bookmark),
+            Act::Admin if self.admin.is_some() => ("Leave Administrator Mode".into(), "", "Go back to working with your own account's access.", Act::Admin),
+            Act::Admin => ("Administrator Mode…".into(), "", "Work as root with sudo: open and change any file. You'll be asked for the sudo password.", Act::Admin),
+            _ => return None,
+        })
+    }
+
     /// The clickable path: one button per folder, the current one bold. A long path is cut on the left, so the
     /// current folder always shows.
     fn breadcrumb(&self, ui: &mut egui::Ui, rect: Rect, chrome: &Chrome) -> Option<String> {
@@ -2127,7 +2172,29 @@ impl Explorer {
             })
             .collect();
         const CHEVRON: f32 = 12.0;
-        let total: f32 = laid.iter().enumerate().map(|(i, g)| g.size().x + 8.0 + 2.0 + if i >= first_chevron { CHEVRON } else { 0.0 }).sum::<f32>() - 2.0;
+        let measure = |laid: &[std::sync::Arc<egui::Galley>]| laid.iter().enumerate().map(|(i, g)| g.size().x + 8.0 + 2.0 + if i >= first_chevron { CHEVRON } else { 0.0 }).sum::<f32>() - 2.0;
+        let mut laid = laid;
+        // Too long for its room: shorten the folders before the current one to a few letters and "…", the farthest
+        // first, as the Mac's Finder does in its path bar; their full names stay in the hover text.
+        let mut over = measure(&laid) - rect.width();
+        let last = laid.len().saturating_sub(1);
+        for (index, (name, path)) in segments.iter().enumerate().take(last) {
+            if over <= 0.0 {
+                break;
+            }
+            const SHORTEST: f32 = 18.0;
+            let width = laid[index].size().x;
+            if width <= SHORTEST {
+                continue;
+            }
+            let keep = (width - over).max(SHORTEST);
+            let font = if *path == self.folder { FontId::new(13.0, FontFamily::Name("ui-bold".into())) } else { FontId::proportional(13.0) };
+            let mut job = egui::text::LayoutJob::single_section(name.clone(), egui::TextFormat::simple(font, chrome.text));
+            job.wrap = egui::text::TextWrapping { max_width: keep, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+            laid[index] = painter.layout_job(job);
+            over -= width - laid[index].size().x;
+        }
+        let total = measure(&laid);
         let mut x = rect.left() + (rect.width() - total).min(0.0);
         let mut chosen = None;
         let mut drawn = self.crumbs_drawn.borrow_mut();
