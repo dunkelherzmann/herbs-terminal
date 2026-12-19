@@ -3683,7 +3683,7 @@ fn typed_ssh(shell_pid: u32, foreground: Option<(u32, String)>, wake: Arc<dyn Fn
     }
     typed.insert(shell_pid, (pid, None));
     std::thread::spawn(move || {
-        let endpoint = crate::term::process::arguments(pid)
+        let endpoint = crate::term::process::command_line(pid)
             .and_then(|argv| ht_core::shellint::typed_ssh_arguments(&argv))
             .and_then(|arguments| ht_core::shellint::resolve_typed(&arguments));
         if let Ok(mut typed) = TYPED_SSH.lock()

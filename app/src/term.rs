@@ -787,10 +787,17 @@ pub mod process {
         all().into_iter().find(|p| p.0 == pid).map(|p| p.1)
     }
 
-    /// The process's command line, asked of the system (ProcessCommandLineInformation, Windows 8.1 and later) and
-    /// split as programs split their own (CommandLineToArgvW).
+    /// The title shows a Windows program by its name only: its arguments can hold what the app passed it (the
+    /// password helper's prompt names the host it asks for).
     #[cfg(windows)]
-    pub fn arguments(pid: u32) -> Option<Vec<String>> {
+    pub fn arguments(_pid: u32) -> Option<Vec<String>> {
+        None
+    }
+
+    /// The process's command line, asked of the system (ProcessCommandLineInformation, Windows 8.1 and later) and
+    /// split as programs split their own (CommandLineToArgvW): a typed ssh's, to follow it.
+    #[cfg(windows)]
+    pub fn command_line(pid: u32) -> Option<Vec<String>> {
         use windows_sys::Win32::Foundation::{CloseHandle, LocalFree};
         use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
         use windows_sys::Win32::UI::Shell::CommandLineToArgvW;
