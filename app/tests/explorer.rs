@@ -646,7 +646,8 @@ fn long_device_name_reads_whole_in_its_hover_text() {
     let width = 605.0;
     for dark in [true, false] {
         let look = if dark { "" } else { "-light" };
-        let dir = temp_dir(&format!("device-hover{look}")).join("a-folder-whose-long-name-makes-the-path-wrap");
+        // One folder name for both looks, so their paths break alike.
+        let dir = temp_dir("device-hover").join("a-folder-whose-long-name-makes-the-path-wrap");
         // Kept out of the folder shown, so the file list has no row of the same name.
         let (shown_folder, drive) = (dir.join("home"), dir.join("mnt").join(name));
         std::fs::create_dir_all(&drive).unwrap();
