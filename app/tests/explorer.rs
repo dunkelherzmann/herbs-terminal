@@ -384,6 +384,13 @@ fn light_look() {
 /// The least gap between a hover text's frame and the window's edges: the side pane's inset (HI1b).
 const EDGE: f32 = 8.0;
 
+/// Whether a hover text's frame (its text `shown` plus the frame's `margin`) keeps `EDGE` points from every edge of a
+/// `width` by `height` window.
+fn inset(shown: egui::Rect, margin: egui::Margin, width: f32, height: f32) -> bool {
+    let frame = shown + margin;
+    frame.left() >= EDGE - 0.5 && frame.top() >= EDGE - 0.5 && frame.right() <= width - EDGE + 0.5 && frame.bottom() <= height - EDGE + 0.5
+}
+
 fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
     picture(harness, &format!("{name}.png"));
     fn walk(node: egui_kittest::kittest::AccessKitNode<'_>, ppp: f64, out: &mut Vec<serde_json::Value>) {
@@ -521,7 +528,7 @@ fn narrow_window_keeps_every_control_and_the_path() {
                 // Its frame too: the text plus the hover frame's margin.
                 let margin = harness.ctx.global_style().spacing.menu_margin;
                 // Its frame keeps the side pane's inset from the window's edges (HI1b).
-                assert!(shown.left() - margin.left as f32 >= EDGE - 0.5 && shown.right() + margin.right as f32 <= width - EDGE + 0.5, "{label}'s hover text at {shown:?} comes within {EDGE} points of a window {width} points wide");
+                assert!(inset(shown, margin, width, height), "{label}'s hover text at {shown:?} comes within {EDGE} points of a window {width} by {height} points");
                 let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
                 let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
                 // Each line, blank ones too, is exactly one row of the hover text's font (none wraps again), and a long
@@ -586,7 +593,8 @@ fn narrow_window_keeps_every_control_and_the_path() {
         sizes.push((smallest, 423.0));
     }
     for (width, height) in sizes {
-        let dir = temp_dir(&format!("narrow-light-{}", width as u32));
+        // The dark run's folders, so both looks show the same path and hover text.
+        let dir = temp_dir(&format!("narrow-{}", width as u32)).join("a-folder-whose-long-name-makes-the-path-wrap");
         let deep = dir.join("Projects").join("terminal").join("sub");
         std::fs::create_dir_all(&deep).unwrap();
         let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), false, [width, height]);
@@ -677,7 +685,7 @@ fn long_device_name_reads_whole_in_its_hover_text() {
         let shown = tip.rect();
         let margin = harness.ctx.global_style().spacing.menu_margin;
         // Its frame keeps the side pane's inset from the window's edges, not the row's left edge at the window's (HI1b).
-        assert!(shown.left() - margin.left as f32 >= EDGE - 0.5 && shown.right() + margin.right as f32 <= width - EDGE + 0.5, "the drive's hover text at {shown:?} comes within {EDGE} points of a window {width} points wide");
+        assert!(inset(shown, margin, width, 423.0), "the drive's hover text at {shown:?} comes within {EDGE} points of a window {width} by 423 points");
         let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
         let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
         let lines: Vec<&str> = text.lines().collect();
