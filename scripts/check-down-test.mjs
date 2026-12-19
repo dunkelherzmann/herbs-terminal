@@ -68,12 +68,12 @@ function check(machines, { down = "", failHost = "", linuxHost = "" } = {}) {
     }
 }
 
-test("Linux and Windows up: both run and pass, nothing is owed", () => {
+test("Linux and Windows up: both run under their slots and pass, nothing is owed", () => {
     const r = check(["linux", "windows"]);
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /^linux: passed/m);
     assert.match(r.out, /^windows: passed/m);
-    assert.deepEqual(r.calls, ["mc-exec linux", "mc-exec windows", "slot linux|linux-vm"]);
+    assert.deepEqual(r.calls, ["mc-exec linux", "mc-exec windows", "slot linux|linux-vm", "slot windows"]);
 });
 
 test("The Linux worker down: the Linux check runs on linux-vm, and nothing is owed", () => {
