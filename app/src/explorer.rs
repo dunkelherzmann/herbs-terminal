@@ -2225,7 +2225,8 @@ impl Explorer {
             if over <= 0.0 || folded == last {
                 if over > 0.0 {
                     // Even "…" and the current folder's first letter don't fit: cut the current folder to the room.
-                    let room = rect.width() - (fold_galley.size().x + 8.0 + 2.0 + CHEVRON) - 8.0;
+                    let fold = if folded > 0 { fold_galley.size().x + 8.0 + 2.0 + CHEVRON } else { 0.0 };
+                    let room = rect.width() - fold - 8.0;
                     laid[last] = shorten(last, room.max(0.0));
                 }
                 break laid;

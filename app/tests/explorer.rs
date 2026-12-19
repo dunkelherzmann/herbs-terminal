@@ -411,12 +411,17 @@ fn narrow_window_keeps_every_control_and_the_path() {
         // What the toolbar has no room for is in File Actions.
         harness.get_by_label("File actions").click();
         harness.run();
-        for entry in ["Open Location…", "Reload", "Show Hidden Files"] {
-            assert!(harness.query_by_label(entry).is_some(), "File Actions has no {entry} at {width} points");
+        // Each of these is either a button inside the window or an entry in File Actions; at Linux's default width
+        // they have all moved into the menu.
+        for (button, entry) in [("Edit location", "Open Location…"), ("Reload", "Reload"), ("Show hidden files", "Show Hidden Files")] {
+            let in_menu = harness.query_by_label(entry).is_some();
+            let shown = harness.query_by_label(button).is_some_and(|b| b.rect().left() >= 0.0 && b.rect().right() <= width);
+            assert!(in_menu || shown, "{button} is neither in the toolbar nor in File Actions at {width} points");
+            assert!(width != 605.0 || in_menu, "File Actions has no {entry} at 605 points");
         }
         // The menu opens below its button and never covers it, however short the window.
         let button = harness.get_by_label("File actions").rect();
-        let first = harness.get_by_label("Open Location…").rect();
+        let first = harness.get_by_label("Upload File/Folder…").rect();
         assert!(first.top() >= button.bottom() - 1.0, "File Actions' menu at {first:?} covers its button at {button:?} in a {width} by {height} window");
         // Bookmark shows whether this folder is bookmarked, so it stays in the toolbar at Linux's default width.
         // (Below 560 points the side pane hides, which gives the toolbar more room again.)
@@ -425,9 +430,15 @@ fn narrow_window_keeps_every_control_and_the_path() {
         assert!(in_menu || button.is_some_and(|b| b.right() <= width), "Bookmark is neither in the toolbar nor in File Actions at {width} points");
         assert!(width != 605.0 || !in_menu, "Bookmark left the toolbar at 605 points");
         picture(&mut harness, &format!("explorer-narrow-{}-actions.png", width as u32));
-        harness.get_by_label("Show Hidden Files").click();
+        if harness.query_by_label("Show Hidden Files").is_some() {
+            harness.get_by_label("Show Hidden Files").click();
+        } else {
+            harness.key_press(egui::Key::Escape);
+            harness.run();
+            harness.get_by_label("Show hidden files").click();
+        }
         harness.run();
-        assert!(harness.state().explorer.show_hidden(), "Show Hidden Files from File Actions didn't show them");
+        assert!(harness.state().explorer.show_hidden(), "Show Hidden Files didn't show them at {width} points");
     }
     let dir = temp_dir("narrow-light");
     let deep = dir.join("Projects").join("terminal").join("sub");
