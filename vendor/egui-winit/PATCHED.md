@@ -20,7 +20,8 @@ resize the app asks for. Feature test Y6 checks it (bug AF1 in `bugs.md`).
 The fix can't go where the size is asked for: `process_viewport_command` has the window but not the AccessKit adapter,
 which `State` owns, and eframe calls it directly. `State::handle_platform_output` runs every frame with the window, and
 the request redraws the window, so the new size reaches AccessKit on the next frame. On the Mac and Windows, where a
-`Resized` event comes, the sizes already match and nothing more is sent.
+`Resized` event comes, AccessKit is told nothing new: at most a repeat of the size it already has, such as
+once on the first frame.
 
 Reported upstream: https://github.com/emilk/egui/issues/9332
 
