@@ -247,7 +247,7 @@ A settings file that can't be read is set aside as `settings.json.unreadable-<ti
 |---|---|
 | Open a tab | Starts your login shell; the explorer shows this Mac's files. |
 | **Connect via SSH** (⇧⌘K) | Takes a host, port (22 by default), username, and a password or a saved login. You can save the login or use it once. It logs in in the current tab when that's a local shell with nothing running, otherwise in a new tab. Once the login succeeds, the explorer moves to the same host and account. |
-| Type `ssh user@host` or `ssh alias` in zsh or bash | Resolves the destination through your SSH configuration and follows it like a Connect via SSH login. |
+| Type `ssh user@host` or `ssh alias` in zsh or bash, or in Command Prompt or PowerShell on Windows | Resolves the destination through your SSH configuration and follows it like a Connect via SSH login. |
 | Exit the remote shell, or **Disconnect** | Returns the tab, its title and its explorer to this Mac. |
 | A login fails or the link drops | ssh ends, and the tab, its title and its explorer return to this Mac. File actions never go to any host other than the one the tab is connected to. |
 
@@ -286,7 +286,9 @@ A settings file that can't be read is set aside as `settings.json.unreadable-<ti
 - The launcher is a `.cmd` file run with `cmd /d /c`, so it works the same from PowerShell and Command Prompt; Escape clears the prompt first.
 - The tab counts as connected once that quiet login reaches the host, and returns to this computer when ssh stops running in it. Disconnect ends the tab's ssh.
 - The password helper listens on a port only this computer can reach; only a live one-time token gets an answer. Host-key questions are asked in the terminal.
-- Typing `ssh` yourself isn't followed yet: the explorer stays on this computer.
+- **Typed ssh on Windows:** Command Prompt and PowerShell have no ssh function, so the tab watches for an ssh its shell starts, reads that ssh's command line and resolves it with `ssh -G`, as the function does elsewhere. An ssh another program starts (git, scp) isn't followed; `-G`, `-O`, `-V` and `-Q` pass straight through.
+- The tab counts as connected once ssh has started the remote session (it switches the console to its session mode), so nothing else logs in while ssh asks about the host key or the password. Then the explorer logs in on its own with your SSH key or agent. When neither is let in, it shows **Sign in to user@host** with a password field: that password stays in memory only while the tab is connected, and transfers and Administrator mode use it too.
+- Options that `ssh -G` doesn't report, such as `-i` or `-J` typed on the command line, don't reach the explorer's own login; put them in `~/.ssh/config` to have both use them.
 
 **Your SSH setup is respected.** Aliases, ports, identity files, the SSH agent, multi-factor prompts, host-key checks and jump hosts all come from your own `~/.ssh/config` and the system ssh client. The explorer, transfers and the editor reuse the shell's connection, so you log in only once.
 

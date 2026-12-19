@@ -1760,13 +1760,14 @@ def explorer_follows_with_password(c, account):
 
 def typed_ssh_tab(c, shell):
     """A new tab running `shell` (zsh or bash) with the shell integration, the scene's own startup files only; the
-    test account. On Windows the tab is the scene's own Command Prompt."""
+    test account. On Windows the tab is the scene's own Command Prompt, or Windows PowerShell when asked for."""
     account = ssh_account()
     if not account:
         c.unverified(NEEDS_SSH)
-    if c.system == "windows":
+    if c.system == "windows" and shell != "powershell":
         return account
-    path = shutil.which(shell)
+    path = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), r"System32\WindowsPowerShell\v1.0\powershell.exe") \
+        if shell == "powershell" else shutil.which(shell)
     if not path:
         c.unverified(f"{shell} isn't installed here")
     if not c.bridge.call("scene-shell", path=path):
@@ -1832,6 +1833,12 @@ if sys.platform != "win32":
     @test("S3", "A typed ssh is followed in bash too")
     def _(c):
         account = typed_ssh_tab(c, "bash")
+        typed_ssh_login(c, account, f"ssh {no_key_login(account)} {account['user']}@{account['host']}")
+        expect_typed_ssh_followed(c, account)
+else:
+    @test("S3", "A typed ssh is followed in Windows PowerShell too")
+    def _(c):
+        account = typed_ssh_tab(c, "powershell")
         typed_ssh_login(c, account, f"ssh {no_key_login(account)} {account['user']}@{account['host']}")
         expect_typed_ssh_followed(c, account)
 

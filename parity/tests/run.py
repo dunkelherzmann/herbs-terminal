@@ -69,10 +69,7 @@ def main():
 # Faults already proven and handed to a crew piece of their own: (feature, system) -> the piece that owes the fix.
 # They still show in the results and the report, marked with that piece, but don't fail the exit code; an unlisted
 # fault still does. Remove an entry when its piece lands.
-KNOWN_BROKEN = {
-    ("S3", "windows"): "TS1-windows-typed-ssh", ("S8", "windows"): "TS1-windows-typed-ssh",
-    ("S9", "windows"): "TS1-windows-typed-ssh",
-}
+KNOWN_BROKEN = {}
 
 
 def this_system():
