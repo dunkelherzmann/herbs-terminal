@@ -85,12 +85,17 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
             harness.get_by_label(control).hover();
             harness.run_steps(60);
+            // The row keeps its height whichever control the pointer is on.
+            let (b, f) = (harness.get_by_label("Sign In").rect(), harness.get_by_label("Password").rect());
+            assert_eq!((b.top(), b.bottom(), f.top(), f.bottom()), (button.top(), button.bottom(), field.top(), field.bottom()), "the row stays put on hover over {control}");
             shot(&mut harness, &format!("sign-in-{}-{mode}-{name}.png", std::env::consts::OS));
         }
         // A password the host doesn't take (nothing answers at this test address): checking, then the error.
         assert!(harness.state_mut().explorer.bridge_answer("Sign In", &["not-the-password".into()]));
         harness.run_steps(20);
         assert_eq!(harness.state().explorer.bridge_dialog(), None, "no question while it checks");
+        let f = harness.get_by_label("Password").rect();
+        assert_eq!(f.height(), field.height(), "the field keeps its height");
         shot(&mut harness, &format!("sign-in-{}-{mode}-checking.png", std::env::consts::OS));
         harness.state_mut().explorer.wait_idle();
         harness.run();
@@ -98,6 +103,8 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         harness.get_by_label("Sign in to herbs-test@192.0.2.10").hover();
         harness.run_steps(60);
         harness.get_by_label("That password wasn't accepted. Try again.");
+        let f = harness.get_by_label("Password").rect();
+        assert_eq!(f.height(), field.height(), "the field keeps its height");
         shot(&mut harness, &format!("sign-in-{}-{mode}-error.png", std::env::consts::OS));
     }
 }

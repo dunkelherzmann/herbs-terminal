@@ -2439,17 +2439,22 @@ impl Explorer {
             panel.label(egui::RichText::new(error.as_str()).color(red).strong().size(12.0));
         }
         panel.horizontal(|ui| {
-            let button = 76.0;
+            // One height for the field and Sign In in every state, so the row neither jumps on hover nor misaligns.
+            let (button, row) = (76.0, 24.0);
+            // egui draws a text edit's hint in the theme's weak text colour, whatever colour the hint is given; in
+            // light mode that grey is under 4.5:1 on the field.
+            if !ui.visuals().dark_mode {
+                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66));
+            }
             let field = ui.add(
                 egui::TextEdit::singleline(&mut prompt.password)
                     .password(true)
-                    .hint_text(egui::RichText::new("Password").color(if ui.visuals().dark_mode { chrome.secondary } else { Color32::from_gray(0x66) }))
+                    .hint_text("Password")
+                    .min_size(vec2(0.0, row))
                     .desired_width(width - button - 8.0)
                     .interactive(!prompt.checking),
             );
             field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Password"));
-            // Sign In takes the field's height, so the two line up in the row.
-            let field_height = field.rect.height();
             let field = field.on_hover_text(format!("Your password on {label}. It's kept in memory only while the tab is connected."));
             if prompt.focus {
                 field.request_focus();
@@ -2458,7 +2463,7 @@ impl Explorer {
             if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !prompt.checking {
                 submit = true;
             }
-            let sign_in = ui.add_enabled_ui(!prompt.checking, |ui| ui.add_sized(vec2(button, field_height), egui::Button::new("Sign In"))).inner;
+            let sign_in = ui.add_enabled_ui(!prompt.checking, |ui| ui.add_sized(vec2(button, row), egui::Button::new("Sign In"))).inner;
             if sign_in.on_hover_text("Log the explorer in with this password.").clicked() {
                 submit = true;
             }
