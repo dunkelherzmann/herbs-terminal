@@ -173,7 +173,8 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         shot(&mut harness, &format!("sign-in-{}-{mode}-checking.png", std::env::consts::OS));
         // While it checks, the field keeps its resting fill at the disabled opacity, so its box stays at least half as
         // far from the window's colour as at rest (GNOME's disabled entries took the window's colour, about 1.05:1; the
-        // Mac's field is the window's white, its outline marking the box), and the hint stays at least 4.5:1 on it.
+        // Mac's field is the window's white, its outline marking the box), and the hint keeps its resting grey, at least
+        // 4.5:1 on it.
         let checking = colours(&mut harness, f);
         let apart = |a: [u8; 3], b: [u8; 3]| (0..3).map(|i| (a[i] as i32 - b[i] as i32).abs()).sum::<i32>();
         println!("{mode}: resting {resting:?}, checking {checking:?}, hint {:.2}:1", contrast(checking.hint, checking.fill));
@@ -183,6 +184,7 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
             "the checking field's fill {:?} nearly matches the window's {:?} ({mode}; at rest {:?})",
             checking.fill, checking.window, resting.fill
         );
+        assert!(apart(checking.hint, resting.hint) <= 6, "the checking field's hint {:?} isn't the resting hint's grey {:?} ({mode})", checking.hint, resting.hint);
         assert!(contrast(checking.hint, checking.fill) >= 4.5, "the checking field's hint {:?} is {:.2}:1 on its fill {:?} ({mode})", checking.hint, contrast(checking.hint, checking.fill), checking.fill);
         harness.state_mut().explorer.wait_idle();
         harness.run();

@@ -2462,15 +2462,23 @@ impl Explorer {
             let button = 76.0;
             // egui draws a text edit's hint in the theme's weak text colour, whatever colour the hint is given; in
             // light mode that grey is under 4.5:1 on the field. While it checks, the field is disabled: it keeps its
-            // own resting fill, drawn at the theme's disabled opacity as libadwaita's disabled entries are, so its box
-            // stays visible on every system (GNOME's window colour would leave it at about 1.05:1); its hint starts
-            // further out to end up about the resting hint's grey, at least 4.5:1 on that faded fill (GNOME's dark
-            // field, the lightest, needs the dark grey at 0xC8).
+            // own resting fill, faded to the theme's disabled opacity, so its box stays visible on every system as
+            // libadwaita's disabled entries do (GNOME's window colour left it at about 1.05:1). Its hint is drawn at that
+            // opacity too, so it starts further out, by the colours as drawn, to end up the resting hint's grey.
             let dark = ui.visuals().dark_mode;
-            if prompt.checking {
-                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(if dark { 0xC8 } else { 0x40 }));
-            } else if !dark {
+            if !dark {
                 ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66));
+            }
+            if prompt.checking {
+                let visuals = ui.visuals();
+                let (alpha, field, window) = (visuals.disabled_alpha(), visuals.text_edit_bg_color(), visuals.panel_fill);
+                // Premultiplied colours drawn over one another, channel by channel.
+                let over = |c: Color32, under: [f32; 3]| [0, 1, 2].map(|i| c[i] as f32 + (1.0 - c.a() as f32 / 255.0) * under[i]);
+                let window = [window.r() as f32, window.g() as f32, window.b() as f32];
+                let resting = over(visuals.weak_text_color(), over(field, window));
+                let faded = over(field.gamma_multiply(alpha), window);
+                let [r, g, b] = [0, 1, 2].map(|i| ((resting[i] - (1.0 - alpha) * faded[i]) / alpha).round().clamp(0.0, 255.0) as u8);
+                ui.visuals_mut().weak_text_color = Some(Color32::from_rgb(r, g, b));
             }
             let field = ui.add_enabled(
                 !prompt.checking,
