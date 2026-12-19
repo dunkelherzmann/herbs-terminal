@@ -117,11 +117,18 @@ pub fn harness_in<'a, S>(size: [f32; 2], dark: bool, state: S, mut draw: impl Fn
 /// A renderer for a harness. On Windows it draws on the test binary's one GPU device: each harness making its own
 /// instance and device, with the tests running side by side, now and then hung or crashed the binary on the PC.
 /// Elsewhere each harness keeps its own (Linux's GL backend can't share one context between threads).
+///
+/// On Windows the renderers are made one at a time. Making one builds egui's pipeline, and wgpu-hal 30's DX12 shader
+/// cache hands every pipeline a copy of one shared FXC shader blob, whose reference count isn't thread-safe: two
+/// harnesses built at once could free the blob under each other, and the binary aborted in windows-core's
+/// `IUnknown::clone` (wgpu issue 10547, fixed by wgpu PR 10805, not in a release yet). Drawing needs no lock.
 pub fn gpu() -> egui_kittest::wgpu::WgpuTestRenderer {
     use eframe::egui_wgpu::{RendererOptions, WgpuSetup, WgpuSetupExisting};
     if !cfg!(windows) {
         return egui_kittest::wgpu::WgpuTestRenderer::with_render_options(RendererOptions::PREDICTABLE);
     }
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _building = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     static DEVICE: std::sync::OnceLock<WgpuSetupExisting> = std::sync::OnceLock::new();
     let device = DEVICE.get_or_init(|| {
         let state = egui_kittest::wgpu::create_render_state(egui_kittest::wgpu::default_wgpu_setup(), RendererOptions::PREDICTABLE);

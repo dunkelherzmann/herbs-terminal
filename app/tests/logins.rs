@@ -312,3 +312,20 @@ fn the_first_use_question_fits_a_narrow_window() {
     assert!(rects[0].left() >= 16.0 && rects[2].right() <= 605.0 - 16.0, "{rects:?} leave the window");
     common::picture(&mut h, "narrow-question.png");
 }
+
+/// Windows' test GPU device makes many renderers at once, as the tests here do when they run side by side: making
+/// them together freed a shared shader under another one and aborted the whole binary (heap corruption, or a null
+/// COM reference in windows-core), in 2 of 3 runs of 640 renderers from 16 threads.
+#[cfg(windows)]
+#[test]
+fn renderers_made_side_by_side_all_build() {
+    std::thread::scope(|threads| {
+        for _ in 0..16 {
+            threads.spawn(|| {
+                for _ in 0..8 {
+                    drop(common::gpu());
+                }
+            });
+        }
+    });
+}
