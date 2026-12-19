@@ -280,6 +280,7 @@ enum Done {
     Change { result: Result<Outcome, String>, log: Option<OperationLog> },
     Opened(Result<Box<Editor>, String>),
     AdminNeedsPassword,
+    SignedIn(Result<String, String>),
     Admin(Result<SftpClient, String>),
     Transfer { id: u64, result: Result<(), String> },
 }
@@ -343,6 +344,15 @@ enum Alert {
 enum NamePurpose {
     Create(NewItem),
     Rename(String),
+}
+
+/// Signing the explorer in with a password, on Windows, when the tab's login was typed and the user's key or agent
+/// isn't let in (Windows' ssh can't share the tab's login).
+struct SignIn {
+    password: String,
+    checking: bool,
+    error: Option<String>,
+    focus: bool,
 }
 
 struct AdminPrompt {
@@ -440,6 +450,7 @@ pub struct Explorer {
     remote: Option<Channel>,
     admin: Option<Channel>,
     admin_prompt: Option<AdminPrompt>,
+    sign_in: Option<SignIn>,
     history: History,
     items: Vec<Item>,
     loading: bool,
@@ -493,10 +504,18 @@ impl Explorer {
     }
 
     /// The explorer of a tab connected via SSH: SFTP channels through the tab's connection socket `control_path`.
+    /// An empty `home` means the explorer can't log in yet: it asks for the password first.
     pub fn new_remote(endpoint: Endpoint, control_path: String, home: String) -> Explorer {
         let key = format!("{}:{}", endpoint.label(), endpoint.port);
         let ssh = endpoint.clone();
         let connect: Connect = Arc::new(move || SftpClient::spawn(sftp_through(&ssh, &control_path), None));
+        if home.is_empty() {
+            let mut explorer = Explorer::empty("/".into(), "/".into(), Host::Remote(key.clone()), endpoint.label(), key);
+            explorer.remote = Some(Channel::new(connect));
+            explorer.endpoint = Some(endpoint);
+            explorer.sign_in = Some(SignIn { password: String::new(), checking: false, error: None, focus: true });
+            return explorer;
+        }
         let mut explorer = Explorer::with_connector(&endpoint.label(), &key, home, connect);
         explorer.endpoint = Some(endpoint);
         explorer
@@ -524,6 +543,7 @@ impl Explorer {
             remote: None,
             admin: None,
             admin_prompt: None,
+            sign_in: None,
             history: History::default(),
             items: Vec::new(),
             loading: false,
@@ -695,6 +715,24 @@ impl Explorer {
             Done::Opened(result) => match result {
                 Ok(editor) => self.actions.push(ExplorerAction::OpenEditor(editor)),
                 Err(message) => self.alert = Some(Alert::Message { title: "The file couldn't be opened".into(), text: message }),
+            },
+            Done::SignedIn(result) => match result {
+                Ok(home) => {
+                    self.sign_in = None;
+                    self.home = home.clone();
+                    self.folder = normalize(&home);
+                    self.load();
+                }
+                Err(message) => {
+                    if let Some(endpoint) = &self.endpoint {
+                        ht_core::ssh::forget_session_password(endpoint);
+                    }
+                    if let Some(prompt) = &mut self.sign_in {
+                        prompt.checking = false;
+                        prompt.error = Some(message);
+                        prompt.focus = true;
+                    }
+                }
             },
             Done::AdminNeedsPassword => {
                 if let Some(prompt) = &mut self.admin_prompt {
@@ -903,6 +941,9 @@ impl Explorer {
 
     /// The question on screen, for the test bridge: heading, buttons (the default first) and the number of fields.
     pub fn bridge_dialog(&self) -> Option<(String, Vec<String>, usize)> {
+        if let Some(prompt) = &self.sign_in {
+            return (!prompt.checking).then(|| (format!("Sign in to {}", self.label), vec!["Sign In".into()], 1));
+        }
         if let Some(prompt) = &self.admin_prompt {
             // Only while it waits for the password (not while it checks one).
             if !prompt.needs_password || prompt.checking {
@@ -922,6 +963,14 @@ impl Explorer {
     /// or it has no such button.
     pub fn bridge_answer(&mut self, response: &str, fields: &[String]) -> bool {
         let response = response.to_lowercase();
+        if let Some(prompt) = &mut self.sign_in {
+            if prompt.checking || response != "sign in" {
+                return false;
+            }
+            prompt.password = fields.first().cloned().unwrap_or_default();
+            self.submit_sign_in();
+            return true;
+        }
         if self.admin_prompt.is_some() {
             return self.bridge_admin_answer(&response, fields);
         }
@@ -1593,6 +1642,25 @@ impl Explorer {
         });
     }
 
+    /// Logs the explorer in with the password typed in the Sign in bar, kept in memory for the tab's other logins
+    /// (transfers, Administrator mode) until it disconnects.
+    fn submit_sign_in(&mut self) {
+        let Some(endpoint) = self.endpoint.clone() else { return };
+        let Some(prompt) = &mut self.sign_in else { return };
+        let password = std::mem::take(&mut prompt.password);
+        prompt.checking = true;
+        prompt.error = None;
+        ht_core::ssh::remember_session_password(&endpoint, &password);
+        self.spawn(move || {
+            let home = SftpClient::spawn(ht_core::ssh::sftp_command(&endpoint), None).ok().and_then(|mut client| {
+                let home = client.realpath(".").ok();
+                client.stop();
+                home
+            });
+            Done::SignedIn(home.ok_or_else(|| "That password wasn't accepted. Try again.".into()))
+        });
+    }
+
     fn submit_password(&mut self) {
         let Some(target) = self.admin_target() else { return };
         let Some(prompt) = &mut self.admin_prompt else { return };
@@ -1826,6 +1894,9 @@ impl Explorer {
         let full = ui.max_rect();
         if self.admin.is_some() || self.admin_prompt.is_some() {
             self.admin_bar(ui, chrome);
+        }
+        if self.sign_in.is_some() {
+            self.sign_in_bar(ui, chrome);
         }
         self.nav_row(ui, shared, chrome);
         if self.filter.is_some() {
@@ -2341,6 +2412,42 @@ impl Explorer {
             }
         }
         chosen
+    }
+
+    fn sign_in_bar(&mut self, ui: &mut egui::Ui, chrome: &Chrome) {
+        let width = ui.max_rect().width();
+        let label = self.label.clone();
+        let (r, _) = ui.allocate_exact_size(vec2(width, 64.0), Sense::hover());
+        hairline(ui, r.bottom() - 0.5, r.left(), r.right(), chrome);
+        let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r.shrink2(vec2(10.0, 4.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+        bar.spacing_mut().item_spacing = vec2(8.0, 4.0);
+        let Some(prompt) = &mut self.sign_in else { return };
+        let mut submit = false;
+        bar.label(egui::RichText::new(format!("Sign in to {label}")).strong());
+        bar.horizontal(|ui| {
+            let field = ui.add(egui::TextEdit::singleline(&mut prompt.password).password(true).hint_text("Password").desired_width(200.0).interactive(!prompt.checking));
+            field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Password"));
+            let field = field.on_hover_text(format!("Your password on {label}. The explorer logs in on its own: Windows' ssh can't share the terminal's login."));
+            if prompt.focus {
+                field.request_focus();
+                prompt.focus = false;
+            }
+            if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !prompt.checking {
+                submit = true;
+            }
+            if prompt.checking {
+                ui.add(egui::Spinner::new().size(12.0));
+            }
+            if ui.add_enabled(!prompt.checking, egui::Button::new("Sign In")).on_hover_text("Log the explorer in with this password.").clicked() {
+                submit = true;
+            }
+            if let Some(error) = &prompt.error {
+                ui.label(egui::RichText::new(error.as_str()).color(chrome.danger).size(11.0));
+            }
+        });
+        if submit {
+            self.submit_sign_in();
+        }
     }
 
     fn filter_bar(&mut self, ui: &mut egui::Ui, chrome: &Chrome) {

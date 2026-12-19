@@ -3578,12 +3578,23 @@ fn beep() -> bool {
 fn track_connection(tab: &mut Tab, wake: Arc<dyn Fn() + Send + Sync>) {
     let Some(first) = tab.first_pane() else { return };
     let shell_pid = first.session.shell_pid();
-    let running_ssh = first.session.foreground().is_some_and(|(_, name)| name == "ssh");
+    let foreground = first.session.foreground();
+    let running_ssh = foreground.as_ref().is_some_and(|(_, name)| name == "ssh");
     if tab.ssh.is_none() {
         if running_ssh
             && let Some(endpoint) = ht_core::shellint::take_announcement(ht_core::ssh::control_dir(), shell_pid) {
                 tab.connection = Connection::Connecting { target: endpoint.label() };
                 let mut tracker = crate::connection::Tracker::start(endpoint, wake);
+                tracker.seen_ssh = true;
+                tab.ssh = Some(tracker);
+                return;
+            }
+        // Windows' shells have no ssh function to announce it: the tab reads the typed ssh's own command line.
+        #[cfg(windows)]
+        if running_ssh
+            && let Some((pid, endpoint)) = typed_ssh(shell_pid, foreground, wake.clone()) {
+                tab.connection = Connection::Connecting { target: endpoint.label() };
+                let mut tracker = crate::connection::Tracker::start_typed(endpoint, pid, wake);
                 tracker.seen_ssh = true;
                 tab.ssh = Some(tracker);
             }
@@ -3639,6 +3650,42 @@ fn track_connection(tab: &mut Tab, wake: Arc<dyn Fn() + Send + Sync>) {
             tab.view = View::Terminal;
         }
     }
+}
+
+/// Each tab shell's newest ssh on Windows (by the shell's id): its id, and where it goes once `ssh -G` has answered
+/// (`Some(None)`: not followed, or already handed over).
+#[cfg(windows)]
+type TypedSsh = std::collections::HashMap<u32, (u32, Option<Option<ht_core::ssh::Endpoint>>)>;
+#[cfg(windows)]
+static TYPED_SSH: std::sync::LazyLock<std::sync::Mutex<TypedSsh>> = std::sync::LazyLock::new(Default::default);
+
+/// An ssh the user typed in the tab's shell (`shell_pid`) on Windows, and where it goes, once: its command line is
+/// read and resolved with `ssh -G` on a thread. An ssh another program started (git, scp, Connect's launcher) isn't
+/// the shell's own child and is left alone.
+#[cfg(windows)]
+fn typed_ssh(shell_pid: u32, foreground: Option<(u32, String)>, wake: Arc<dyn Fn() + Send + Sync>) -> Option<(u32, ht_core::ssh::Endpoint)> {
+    let (pid, _) = foreground?;
+    let mut typed = TYPED_SSH.lock().ok()?;
+    match typed.get_mut(&shell_pid) {
+        Some((seen, result)) if *seen == pid => return result.as_mut()?.take().map(|endpoint| (pid, endpoint)),
+        _ => {}
+    }
+    if crate::term::process::parent(pid) != Some(shell_pid) {
+        typed.insert(shell_pid, (pid, Some(None)));
+        return None;
+    }
+    typed.insert(shell_pid, (pid, None));
+    std::thread::spawn(move || {
+        let endpoint = crate::term::process::arguments(pid)
+            .and_then(|argv| ht_core::shellint::typed_ssh_arguments(&argv))
+            .and_then(|arguments| ht_core::shellint::resolve_typed(&arguments));
+        if let Ok(mut typed) = TYPED_SSH.lock()
+            && typed.get(&shell_pid).is_some_and(|(seen, _)| *seen == pid) {
+                typed.insert(shell_pid, (pid, Some(endpoint)));
+            }
+        wake();
+    });
+    None
 }
 
 /// Switching a connected tab to its explorer asks the host which folder the shell is in, on a thread.

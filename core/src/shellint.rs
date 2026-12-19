@@ -88,6 +88,103 @@ pub fn take_announcement(dir: &Path, shell_pid: u32) -> Option<Endpoint> {
     parse_announcement(&text)
 }
 
+/// The arguments of an ssh typed in a Windows tab (`argv`, program first) worth following: the rest of the command
+/// line, unless it only asks ssh something (`-G`, `-O`, `-V` or `-Q`), as the zsh and bash function lets through.
+pub fn typed_ssh_arguments(argv: &[String]) -> Option<Vec<String>> {
+    let rest = argv.get(1..)?;
+    if rest.is_empty() || rest.iter().any(|a| matches!(a.as_str(), "-G" | "-O" | "-V" | "-Q")) {
+        return None;
+    }
+    Some(rest.to_vec())
+}
+
+/// Where a typed ssh's `arguments` go, resolved with `ssh -G` through the user's SSH configuration (aliases, `-F`,
+/// `-p`, `-l`), as the zsh and bash function announces it. None when ssh can't resolve it.
+pub fn resolve_typed(arguments: &[String]) -> Option<Endpoint> {
+    let mut command = std::process::Command::new(crate::ssh::ssh_program());
+    command.arg("-G").args(arguments);
+    let (status, output) = crate::ssh::output_with_timeout(command, None, crate::ssh::QUICK_TIMEOUT)?;
+    if status != Some(0) {
+        return None;
+    }
+    endpoint_from_ssh_g(&String::from_utf8_lossy(&output))
+}
+
+/// The endpoint `ssh -G` printed: user (this account when none), host name and port (22 when none).
+pub fn endpoint_from_ssh_g(text: &str) -> Option<Endpoint> {
+    let resolved = crate::ssh::parse_ssh_g(text);
+    let host = resolved.hostname.filter(|h| !h.is_empty())?;
+    Some(Endpoint::new(host, resolved.port.unwrap_or(22), resolved.user.filter(|u| !u.is_empty()).unwrap_or_else(current_user)))
+}
+
+/// True when a console's input mode (`GetConsoleMode`) is the one Windows' ssh sets once its session is up: no line
+/// input, terminal sequences on. While it asks a host-key question the console reads lines; while it waits for a
+/// password it reads keys one by one with every mode off.
+pub fn in_ssh_session(mode: u32) -> bool {
+    const LINE_INPUT: u32 = 0x2;
+    const VIRTUAL_TERMINAL_INPUT: u32 = 0x200;
+    mode & LINE_INPUT == 0 && mode & VIRTUAL_TERMINAL_INPUT != 0
+}
+
+/// Set on the helper copy of the app that reads a console's input mode: the id of a process in that console.
+pub const CONSOLE_MODE_VAR: &str = "HERBS_CONSOLE_MODE_OF";
+
+/// The input mode of the console process `pid` is in, read by a helper copy of the app (attaching to another
+/// console would take the window's own process off its standard handles). None when it can't be read.
+#[cfg(windows)]
+pub fn console_input_mode(pid: u32) -> Option<u32> {
+    use std::os::windows::process::CommandExt;
+    const DETACHED_PROCESS: u32 = 0x8;
+    let mut command = std::process::Command::new(std::env::current_exe().ok()?);
+    command.env(CONSOLE_MODE_VAR, pid.to_string()).creation_flags(DETACHED_PROCESS);
+    command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    let mut child = command.spawn().ok()?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        if let Some(status) = child.try_wait().ok()? {
+            return status.code().map(|c| c as u32).filter(|&mode| mode < 0x1_0000);
+        }
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+/// In the helper copy (see [`console_input_mode`]): attaches to the console, and exits with its input mode as the
+/// exit code (-1 when it can't). None in every other copy of the app.
+#[cfg(windows)]
+pub fn console_mode_helper_main() -> Option<i32> {
+    use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows_sys::Win32::System::Console::{AttachConsole, FreeConsole, GetConsoleMode};
+    let pid: u32 = std::env::var(CONSOLE_MODE_VAR).ok()?.parse().ok()?;
+    let name: Vec<u16> = "CONIN$".encode_utf16().chain(Some(0)).collect();
+    // SAFETY: plain console calls; the name is NUL-terminated and the handle is checked and closed.
+    unsafe {
+        FreeConsole();
+        if AttachConsole(pid) == 0 {
+            return Some(-1);
+        }
+        let input = CreateFileW(name.as_ptr(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut());
+        if input == INVALID_HANDLE_VALUE {
+            return Some(-1);
+        }
+        let mut mode = 0u32;
+        let read = GetConsoleMode(input, &mut mode) != 0;
+        CloseHandle(input);
+        FreeConsole();
+        Some(if read { mode as i32 } else { -1 })
+    }
+}
+
+#[cfg(not(windows))]
+pub fn console_mode_helper_main() -> Option<i32> {
+    None
+}
+
 fn current_user() -> String {
     std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).or_else(|_| std::env::var("USERNAME")).unwrap_or_default()
 }
@@ -372,5 +469,42 @@ mod tests {
         keeps_its_history("/bin/zsh", &["-i"], &[("HOME", home.path()), ("ZDOTDIR", folder.path()), ("HERBS_USER_ZDOTDIR", home.path()), ("HERBS_SESSION_HISTORY", &home.path().join("h"))]);
         let shared = std::fs::read_to_string(home.path().join(".zsh_history")).unwrap();
         assert!(!shared.contains("from-before"), "the session's old commands were written to the shared history: {shared}");
+    }
+}
+
+#[cfg(test)]
+mod typed_tests {
+    use super::*;
+
+    fn words(line: &str) -> Vec<String> {
+        line.split(' ').map(String::from).collect()
+    }
+
+    #[test]
+    fn a_typed_ssh_is_followed_unless_it_only_asks_ssh_something() {
+        assert_eq!(typed_ssh_arguments(&words("ssh -p 2222 me@host")), Some(words("-p 2222 me@host")));
+        assert_eq!(typed_ssh_arguments(&words("C:\\Windows\\System32\\OpenSSH\\ssh.exe -F cfg alias")), Some(words("-F cfg alias")));
+        for asks in ["ssh -G host", "ssh -O check host", "ssh -V", "ssh -Q cipher", "ssh"] {
+            assert_eq!(typed_ssh_arguments(&words(asks)), None, "{asks}");
+        }
+    }
+
+    #[test]
+    fn ssh_g_gives_the_host_its_user_and_port() {
+        let e = endpoint_from_ssh_g("user herbs-test\nhostname 192.168.1.20\nport 2222\nidentityfile ~/.ssh/id_ed25519\n").unwrap();
+        assert_eq!((e.user(), e.host.as_str(), e.port), ("herbs-test", "192.168.1.20", 2222));
+        let e = endpoint_from_ssh_g("hostname h\n").unwrap();
+        assert_eq!((e.host.as_str(), e.port), ("h", 22));
+        assert_eq!(endpoint_from_ssh_g("user x\n"), None);
+    }
+
+    #[test]
+    fn the_session_mode_of_windows_ssh_is_told_from_its_questions() {
+        // cmd's own mode, and ssh reading a host-key answer: lines.
+        assert!(!in_ssh_session(0x1f7));
+        // ssh waiting for a password (the C runtime's _getwch turns every mode off).
+        assert!(!in_ssh_session(0));
+        // ConEnterRawMode: no line, echo, processed or mouse input; window input and terminal sequences on.
+        assert!(in_ssh_session((0x1f7 & !(0x1 | 0x2 | 0x4 | 0x10)) | 0x8 | 0x200));
     }
 }

@@ -48,6 +48,10 @@ pub fn run() -> eframe::Result {
     if let Some(code) = ht_core::host::pty_helper_main() {
         std::process::exit(code);
     }
+    // A tab following a typed ssh on Windows starts this same program to read the tab's console mode.
+    if let Some(code) = ht_core::shellint::console_mode_helper_main() {
+        std::process::exit(code);
+    }
     // ssh starts this same program as its password helper; answer and exit before any window opens.
     if let Some(code) = ht_core::askpass::helper_main() {
         std::process::exit(code);

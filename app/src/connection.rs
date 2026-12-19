@@ -26,6 +26,18 @@ pub struct Tracker {
 
 impl Tracker {
     pub fn start(endpoint: Endpoint, wake: Arc<dyn Fn() + Send + Sync>) -> Tracker {
+        Self::watch(endpoint, None, wake)
+    }
+
+    /// Follows an ssh typed in a Windows tab (process `ssh_pid`): the login counts once ssh has put the tab's console
+    /// in its session mode, so nothing else logs in while ssh asks its questions. The explorer then logs in on its
+    /// own; when the user's key or agent isn't let in, the home is empty and the explorer asks for the password.
+    #[cfg(windows)]
+    pub fn start_typed(endpoint: Endpoint, ssh_pid: u32, wake: Arc<dyn Fn() + Send + Sync>) -> Tracker {
+        Self::watch(endpoint, Some(ssh_pid), wake)
+    }
+
+    fn watch(endpoint: Endpoint, typed: Option<u32>, wake: Arc<dyn Fn() + Send + Sync>) -> Tracker {
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let watched = endpoint.clone();
@@ -34,12 +46,35 @@ impl Tracker {
             .name("ssh-watch".into())
             .spawn(move || {
                 let mut up = false;
+                #[cfg(not(windows))]
+                let _ = typed;
+                #[cfg(windows)]
+                let mut tries = 0u32;
                 while !stopped.load(Ordering::SeqCst) {
+                    #[cfg(windows)]
+                    if !up && let Some(pid) = typed {
+                        tries += 1;
+                        match ht_core::shellint::console_input_mode(pid) {
+                            Some(mode) if ht_core::shellint::in_ssh_session(mode) => {
+                                up = true;
+                                let home = remote_home(&watched).unwrap_or_default();
+                                let _ = tx.send(Status::Connected { home });
+                                wake();
+                            }
+                            // The console can't be read: a key or agent login is still found, every few seconds.
+                            None if tries % 3 == 0 && let Some(home) = remote_home(&watched) => {
+                                up = true;
+                                let _ = tx.send(Status::Connected { home });
+                                wake();
+                            }
+                            _ => {}
+                        }
+                    }
                     // Windows' ssh shares no connection to check: there the login counts once a second, quiet login
                     // (with the user's key or the tab's password) reaches the host; the window sees the end of the
                     // session when ssh stops running in the tab.
                     #[cfg(windows)]
-                    if !up && let Some(home) = remote_home(&watched) {
+                    if !up && typed.is_none() && let Some(home) = remote_home(&watched) {
                         up = true;
                         let _ = tx.send(Status::Connected { home });
                         wake();

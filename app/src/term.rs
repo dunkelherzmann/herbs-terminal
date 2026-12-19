@@ -781,10 +781,67 @@ pub mod process {
         lower == "conhost.exe" || lower == "openconsole.exe"
     }
 
-    /// Reading another program's command line needs its memory; not done on Windows.
+    /// The process's parent, from the system's process snapshot.
     #[cfg(windows)]
-    pub fn arguments(_pid: u32) -> Option<Vec<String>> {
-        None
+    pub fn parent(pid: u32) -> Option<u32> {
+        all().into_iter().find(|p| p.0 == pid).map(|p| p.1)
+    }
+
+    /// The process's command line, asked of the system (ProcessCommandLineInformation, Windows 8.1 and later) and
+    /// split as programs split their own (CommandLineToArgvW).
+    #[cfg(windows)]
+    pub fn arguments(pid: u32) -> Option<Vec<String>> {
+        use windows_sys::Win32::Foundation::{CloseHandle, LocalFree};
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        use windows_sys::Win32::UI::Shell::CommandLineToArgvW;
+        #[link(name = "ntdll")]
+        unsafe extern "system" {
+            fn NtQueryInformationProcess(process: *mut core::ffi::c_void, class: u32, info: *mut core::ffi::c_void, length: u32, returned: *mut u32) -> i32;
+        }
+        const PROCESS_COMMAND_LINE_INFORMATION: u32 = 60;
+        /// UNICODE_STRING: length in bytes, capacity, then the text (which follows it in the buffer).
+        #[repr(C)]
+        struct Text {
+            length: u16,
+            capacity: u16,
+            buffer: *const u16,
+        }
+        // SAFETY: the handle is checked and closed; the buffer is sized as the system asks and holds a UNICODE_STRING
+        // whose text lies inside it; CommandLineToArgvW's array is read for the count it gives, then freed.
+        unsafe {
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if process.is_null() {
+                return None;
+            }
+            let mut size = 0u32;
+            NtQueryInformationProcess(process, PROCESS_COMMAND_LINE_INFORMATION, std::ptr::null_mut(), 0, &mut size);
+            let mut buffer = vec![0u64; (size as usize).div_ceil(8).max(2)];
+            let status = NtQueryInformationProcess(process, PROCESS_COMMAND_LINE_INFORMATION, buffer.as_mut_ptr().cast(), (buffer.len() * 8) as u32, &mut size);
+            CloseHandle(process);
+            if status < 0 {
+                return None;
+            }
+            let text = &*(buffer.as_ptr() as *const Text);
+            if text.buffer.is_null() || text.length == 0 {
+                return None;
+            }
+            let mut line: Vec<u16> = std::slice::from_raw_parts(text.buffer, text.length as usize / 2).to_vec();
+            line.push(0);
+            let mut count = 0i32;
+            let argv = CommandLineToArgvW(line.as_ptr(), &mut count);
+            if argv.is_null() {
+                return None;
+            }
+            let args = (0..count as usize)
+                .map(|i| {
+                    let word = *argv.add(i);
+                    let length = (0..).take_while(|&n| *word.add(n) != 0).count();
+                    String::from_utf16_lossy(std::slice::from_raw_parts(word, length))
+                })
+                .collect();
+            LocalFree(argv.cast());
+            Some(args)
+        }
     }
 }
 
