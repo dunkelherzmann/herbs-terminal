@@ -201,3 +201,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Linux
 - [x] 2026-12-19 (Mac, *found in the scan after Contacts Optimizer 0.3.0*): **The Mac program named my home folder.** Panic messages keep the source files' paths, so v1.2.1's herbs-terminal held `/Users/<me>/...` paths. `macos/scripts/build.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first).
   - [x] Mac
+- [ ] 2026-12-19 (Mac, *found in review*: the Designer, narrow-toolbar pictures): **The explorer's path in a narrow window read as one letter per folder.** At 502 points the Mac showed "… › n… › P… › t… › sub", and the "…" button's hover text listed nine whole paths. More of the farthest folders now fold, so the nearest folder reads whole ("… › P… › terminal › sub" on Linux and Windows), and the hover text lists the folders' names as the menu does.
+  - [x] Mac
+  - [ ] Linux
+  - [ ] Windows
