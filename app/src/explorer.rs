@@ -1717,7 +1717,8 @@ impl Explorer {
         self.poll();
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, 0.0, list_fill(chrome));
-        let side = if rect.width() >= 480.0 { SIDE } else { 0.0 };
+        // The side pane gives way below 560 points, so Linux's smallest window (502 points) leaves the path its room.
+        let side = if rect.width() >= 560.0 { SIDE } else { 0.0 };
         if side > 0.0 {
             let pane = Rect::from_min_max(rect.min, pos2(rect.min.x + side, rect.max.y));
             ui.painter().rect_filled(pane, 0.0, side_fill(chrome));
@@ -2080,11 +2081,16 @@ impl Explorer {
             None,
             None,
         );
-        egui::Popup::menu(&menu).show(|ui| {
+        // Always below its button, scrolling when the window is too short for every entry (Linux's smallest window
+        // is 502 by 300 points), so the menu never covers the button that opened it.
+        let below = (ui.ctx().content_rect().bottom() - menu.rect.bottom() - 16.0).max(80.0);
+        egui::Popup::menu(&menu).align(egui::RectAlign::BOTTOM_END).align_alternatives(&[]).show(|ui| {
             ui.set_min_width(220.0);
-            if let Some(act) = self.actions_menu(ui, &moved) {
-                acts.push(act);
-            }
+            egui::ScrollArea::vertical().max_height(below).show(ui, |ui| {
+                if let Some(act) = self.actions_menu(ui, &moved) {
+                    acts.push(act);
+                }
+            });
         });
         for act in acts {
             self.perform(act, shared);
@@ -2120,7 +2126,6 @@ impl Explorer {
             Some(("Select All".into(), "⌘A", "Select every item in this folder.", Act::SelectAll)),
             None,
             Some(("Find".into(), "⌘F", "Filter this folder by name.", Act::Find)),
-            None,
         ]);
         for entry in entries.into_iter() {
             match entry {
@@ -2159,65 +2164,122 @@ impl Explorer {
         })
     }
 
-    /// The clickable path: one button per folder, the current one bold. A long path is cut on the left, so the
-    /// current folder always shows.
+    /// The clickable path: one button per folder, the current one bold. A long path first shortens the folders
+    /// before the current one to their first letters and "…", the farthest first, as the Mac's Finder does in its path
+    /// bar; when that isn't enough, the farthest folders fold into one "…" button whose menu lists them (as Finder,
+    /// Files and File Explorer do). No button is ever drawn cut off.
     fn breadcrumb(&self, ui: &mut egui::Ui, rect: Rect, chrome: &Chrome) -> Option<String> {
         let segments = crumbs(&self.host, &self.folder);
-        // The `/` root reads as the start of the path; a drive (`C:`) is followed by a chevron like any folder.
-        let first_chevron = if windows_paths(&self.host) { 1 } else { 2 };
+        if segments.is_empty() {
+            return None;
+        }
         let painter = ui.painter_at(rect);
-        let laid: Vec<_> = segments
+        let font_of = |path: &str| if path == self.folder { FontId::new(13.0, FontFamily::Name("ui-bold".into())) } else { FontId::proportional(13.0) };
+        let full: Vec<_> = segments.iter().map(|(name, path)| painter.layout_no_wrap(name.clone(), font_of(path), chrome.text)).collect();
+        // The shortest a folder gets: its first letter and "…", measured in its own font.
+        let floor: Vec<f32> = segments
             .iter()
             .map(|(name, path)| {
-                let font = if *path == self.folder { FontId::new(13.0, FontFamily::Name("ui-bold".into())) } else { FontId::proportional(13.0) };
-                painter.layout_no_wrap(name.clone(), font, chrome.text)
+                let first: String = name.chars().take(1).collect();
+                painter.layout_no_wrap(format!("{first}…"), font_of(path), chrome.text).size().x
             })
             .collect();
+        let fold_galley = painter.layout_no_wrap("…".into(), FontId::proportional(13.0), chrome.text);
+        let shorten = |index: usize, keep: f32| {
+            let (name, path) = &segments[index];
+            let mut job = egui::text::LayoutJob::single_section(name.clone(), egui::TextFormat::simple(font_of(path), chrome.text));
+            job.wrap = egui::text::TextWrapping { max_width: keep + 0.5, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+            painter.layout_job(job)
+        };
         const CHEVRON: f32 = 12.0;
-        let measure = |laid: &[std::sync::Arc<egui::Galley>]| laid.iter().enumerate().map(|(i, g)| g.size().x + 8.0 + 2.0 + if i >= first_chevron { CHEVRON } else { 0.0 }).sum::<f32>() - 2.0;
-        let mut laid = laid;
-        // Too long for its room: shorten the folders before the current one to a few letters and "…", the farthest
-        // first, as the Mac's Finder does in its path bar; their full names stay in the hover text.
-        let mut over = measure(&laid) - rect.width();
-        let last = laid.len().saturating_sub(1);
-        for (index, (name, path)) in segments.iter().enumerate().take(last) {
-            if over <= 0.0 {
-                break;
+        // The `/` root reads as the start of the path, so no chevron follows it; anything else is followed by one.
+        let root_first = !windows_paths(&self.host);
+        // Width of the path with the first `folded` folders behind "…" and the rest laid out as `laid`.
+        let measure = |folded: usize, laid: &[std::sync::Arc<egui::Galley>]| {
+            let mut widths: Vec<f32> = Vec::new();
+            if folded > 0 {
+                widths.push(fold_galley.size().x);
             }
-            const SHORTEST: f32 = 18.0;
-            let width = laid[index].size().x;
-            if width <= SHORTEST {
-                continue;
+            widths.extend(laid[folded..].iter().map(|g| g.size().x));
+            let chevrons = widths.len().saturating_sub(if folded == 0 && root_first && widths.len() > 1 { 2 } else { 1 });
+            widths.iter().map(|w| w + 8.0 + 2.0).sum::<f32>() - 2.0 + chevrons as f32 * CHEVRON
+        };
+        let last = segments.len() - 1;
+        let mut folded = 0;
+        let laid = loop {
+            let mut laid = full.clone();
+            let mut over = measure(folded, &laid) - rect.width();
+            // Shorten what shows, farthest first; the current folder only once every other one is folded.
+            let shortenable = if folded >= last { folded..=last } else { folded..=last - 1 };
+            for index in shortenable {
+                if over <= 0.0 {
+                    break;
+                }
+                let width = laid[index].size().x;
+                if width <= floor[index] {
+                    continue;
+                }
+                laid[index] = shorten(index, (width - over).max(floor[index]));
+                over -= width - laid[index].size().x;
             }
-            let keep = (width - over).max(SHORTEST);
-            let font = if *path == self.folder { FontId::new(13.0, FontFamily::Name("ui-bold".into())) } else { FontId::proportional(13.0) };
-            let mut job = egui::text::LayoutJob::single_section(name.clone(), egui::TextFormat::simple(font, chrome.text));
-            job.wrap = egui::text::TextWrapping { max_width: keep, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-            laid[index] = painter.layout_job(job);
-            over -= width - laid[index].size().x;
-        }
-        let total = measure(&laid);
-        let mut x = rect.left() + (rect.width() - total).min(0.0);
+            if over <= 0.0 || folded == last {
+                if over > 0.0 {
+                    // Even "…" and the current folder's first letter don't fit: cut the current folder to the room.
+                    let room = rect.width() - (fold_galley.size().x + 8.0 + 2.0 + CHEVRON) - 8.0;
+                    laid[last] = shorten(last, room.max(0.0));
+                }
+                break laid;
+            }
+            folded += 1;
+        };
+        let mut x = rect.left();
         let mut chosen = None;
         let mut drawn = self.crumbs_drawn.borrow_mut();
         drawn.clear();
-        for (index, ((name, path), galley)) in segments.iter().zip(laid).enumerate() {
-            if index >= first_chevron {
-                // A tall thin chevron, 3.5 by 11.5 points, as the original's path bar draws it.
-                let c = pos2(x + CHEVRON / 2.0 - 1.0, rect.center().y);
-                let stroke = egui::Stroke::new(1.0, chrome.secondary.gamma_multiply(0.6));
-                painter.line_segment([c + vec2(-1.75, -5.75), c + vec2(1.75, 0.0)], stroke);
-                painter.line_segment([c + vec2(1.75, 0.0), c + vec2(-1.75, 5.75)], stroke);
-                x += CHEVRON;
+        let chevron = |x: &mut f32| {
+            // A tall thin chevron, 3.5 by 11.5 points, as the original's path bar draws it.
+            let c = pos2(*x + CHEVRON / 2.0 - 1.0, rect.center().y);
+            let stroke = egui::Stroke::new(1.0, chrome.secondary.gamma_multiply(0.6));
+            painter.line_segment([c + vec2(-1.75, -5.75), c + vec2(1.75, 0.0)], stroke);
+            painter.line_segment([c + vec2(1.75, 0.0), c + vec2(-1.75, 5.75)], stroke);
+            *x += CHEVRON;
+        };
+        let mut items: Vec<(Option<usize>, std::sync::Arc<egui::Galley>)> = Vec::new();
+        if folded > 0 {
+            items.push((None, fold_galley.clone()));
+        }
+        items.extend((folded..=last).map(|index| (Some(index), laid[index].clone())));
+        for (item, (index, galley)) in items.into_iter().enumerate() {
+            if item > 0 && !(item == 1 && folded == 0 && root_first) {
+                chevron(&mut x);
             }
             let segment = Rect::from_min_size(pos2(x, rect.center().y - 10.0), vec2(galley.size().x + 8.0, 20.0));
             x = segment.right() + 2.0;
-            let shown = segment.intersect(rect);
-            if shown.width() <= 0.0 {
-                continue;
+            if segment.right() > rect.right() + 0.5 {
+                break;
             }
-            drawn.push((name.clone(), path.clone(), shown));
-            let response = ui.interact(shown, self.id.with(("crumb", index)), Sense::click());
+            let Some(index) = index else {
+                // The folded folders: a menu of them, the nearest last, as in the path they stand for.
+                let response = ui.interact(segment, self.id.with("crumbs-folded"), Sense::click());
+                let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
+                painter.rect_filled(segment, 4.0, fill);
+                painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
+                let list = segments[..folded].iter().map(|(_, path)| path.as_str()).collect::<Vec<_>>().join("\n");
+                let response = response.on_hover_text(format!("{list}\nClick to open one of these folders."));
+                egui::Popup::menu(&response).align(egui::RectAlign::BOTTOM_START).show(|ui| {
+                    for (name, path) in &segments[..folded] {
+                        if ui.button(name.as_str()).on_hover_text(path.as_str()).clicked() {
+                            chosen = Some(path.clone());
+                            ui.close();
+                        }
+                    }
+                });
+                continue;
+            };
+            let (name, path) = &segments[index];
+            drawn.push((name.clone(), path.clone(), segment));
+            let response = ui.interact(segment, self.id.with(("crumb", index)), Sense::click());
             let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
             painter.rect_filled(segment, 4.0, fill);
             painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);

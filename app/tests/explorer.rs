@@ -375,18 +375,37 @@ fn light_look() {
 #[test]
 fn narrow_window_keeps_every_control_and_the_path() {
     let parent = "terminal";
-    for width in [605.0, herbs_terminal::titlebar::min_window_width()] {
+    // 605: Linux's default window; 502 by 300: Linux's smallest; then this system's own smallest.
+    for (width, height) in [(605.0, 423.0), (502.0, 300.0), (herbs_terminal::titlebar::min_window_width(), 423.0)] {
         let dir = temp_dir(&format!("narrow-{}", width as u32));
         let deep = dir.join("Projects").join("terminal").join("sub");
         std::fs::create_dir_all(&deep).unwrap();
-        let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), true, [width, 423.0]);
+        let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), true, [width, height]);
         harness.run();
+        // Every folder that shows is whole: inside the window and at least its first letter and "…" wide; the ones
+        // with no room sit behind the "…" button, whose menu lists them.
+        let crumbs = harness.state_mut().explorer.bridge_state()["crumbs"].as_array().unwrap().clone();
+        for crumb in &crumbs {
+            let r: Vec<f32> = crumb["rect"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
+            assert!(r[0] >= 0.0 && r[0] + r[2] <= width && r[2] >= 18.0, "{} drawn at {r:?} in a window {width} points wide", crumb["name"]);
+        }
+        let all = deep.components().count();
+        if crumbs.len() < all {
+            let folded = harness.get_by_label("Earlier folders").rect();
+            assert!(folded.left() >= 0.0, "the folded folders' button at {folded:?}");
+            harness.get_by_label("Earlier folders").click();
+            harness.run();
+            assert!(harness.query_by_label("Projects").is_some() || crumbs.iter().any(|c| c["name"] == "Projects"), "Projects is neither shown nor in the folded menu at {width} points");
+            picture(&mut harness, &format!("explorer-narrow-{}-folded.png", width as u32));
+            harness.key_press(egui::Key::Escape);
+            harness.run();
+        }
         for label in ["Back", "Forward", "Parent folder", "Home folder", "File actions"] {
             let found = harness.get_by_label(label).rect();
             assert!(found.left() >= 0.0 && found.right() <= width, "{label} at {found:?} isn't inside a window {width} points wide");
         }
         // The parent folder's segment shows, so a click can open it (the path isn't cut down to its last folder).
-        let crumb = harness.get_by_label(parent).rect();
+        let crumb = harness.query_by_label(parent).unwrap_or_else(|| panic!("no {parent} segment at {width} points: {crumbs:?}")).rect();
         assert!(crumb.width() >= 12.0 && crumb.left() >= 0.0 && crumb.right() <= width, "{parent}'s segment at {crumb:?} at {width} points");
         picture(&mut harness, &format!("explorer-narrow-{}.png", width as u32));
         // What the toolbar has no room for is in File Actions.
@@ -395,8 +414,12 @@ fn narrow_window_keeps_every_control_and_the_path() {
         for entry in ["Open Location…", "Reload", "Show Hidden Files"] {
             assert!(harness.query_by_label(entry).is_some(), "File Actions has no {entry} at {width} points");
         }
+        // The menu opens below its button and never covers it, however short the window.
+        let button = harness.get_by_label("File actions").rect();
+        let first = harness.get_by_label("Open Location…").rect();
+        assert!(first.top() >= button.bottom() - 1.0, "File Actions' menu at {first:?} covers its button at {button:?} in a {width} by {height} window");
         // Bookmark shows whether this folder is bookmarked, so it stays in the toolbar at Linux's default width.
-        // (Below 480 points the side pane hides, which gives the toolbar more room again.)
+        // (Below 560 points the side pane hides, which gives the toolbar more room again.)
         let in_menu = harness.query_by_label("Bookmark This Folder").is_some();
         let button = harness.query_by_label("Bookmark").map(|b| b.rect());
         assert!(in_menu || button.is_some_and(|b| b.right() <= width), "Bookmark is neither in the toolbar nor in File Actions at {width} points");
