@@ -1,4 +1,0 @@
-- [x] 2026-12-19 (all, *found in review*: the Designer, NE8b's device hover pictures): **A side pane row's hover text sat 1 point from the window's left edge.** egui only stops a hover text at the window's edge, and the side pane's rows start there. A side pane row's hover text and a folder's in the path now stay at least 8 points in from all four edges of the window, as the side pane does. On Windows a drive's hover text had also opened below its row, 4.5 points from the window's bottom; it now opens above when there's no room below. <!-- humanize: ok -->
-  - [x] Mac
-  - [x] Linux
-  - [x] Windows
