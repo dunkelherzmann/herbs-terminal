@@ -35,7 +35,7 @@ Copy-Item (Join-Path $root 'target\release\herbs-terminal.exe') $exe -Force
 # Look for it without the drive letter, in either slash and any case, as Latin-1 so each byte is one character.
 $homeTail = $env:USERPROFILE.Substring(2).TrimEnd('\')
 $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($exe))
-foreach ($needle in @("$homeTail\", ($homeTail -replace '\\', '/') + '/')) {
+foreach ($needle in @("$homeTail\", (($homeTail -replace '\\', '/') + '/'))) {
     if ($text.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
         Remove-Item $exe
         throw "HerbsTerminal.exe still names $env:USERPROFILE; the paths are not remapped"
