@@ -189,8 +189,8 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Windows
 - [x] 2026-12-18 (Linux, *found in testing*: feature tests W17 and E4): **The explorer's toolbar doesn't fit Linux's default window.** New windows on Linux are 80 × 24, 605 points wide. There the File actions button sits past the window's right edge, so it can't be clicked or hovered, and the path shows only its last folder. Known broken on Linux in `parity/tests/run.py` (owed to crew piece `NE1-narrow-explorer-toolbar`).
   - [x] Linux
-- [ ] 2026-12-18 (Linux, *found in testing*: feature test P5): **Screen readers get the main window's first size on Wayland.** The app opens the window at 826 × 519 points and then sizes it to its 80 × 24 grid (605 × 423), but AT-SPI keeps reporting 826 × 519. The feature tests take the size from the app until this is fixed (crew piece `AF1-atspi-window-frame`).
-  - [ ] Linux
+- [x] 2026-12-18 (Linux, *found in testing*: feature test P5): **Screen readers get the main window's first size on Wayland.** The app opens the window at 826 × 519 points and then sizes it to its 80 × 24 grid (605 × 423), but AT-SPI keeps reporting 826 × 519. Fixed in a patched egui-winit (`vendor/egui-winit/PATCHED.md`), which now gives AccessKit the window's new size; reported upstream as emilk/egui issue 9332.
+  - [x] Linux: feature tests Y6 and P5 pass through AT-SPI, and both failed without the fix.
 - [x] 2026-12-18 (Mac): **release.sh --publish pushed the tag with git push, which the local trunk setup refuses.** It now lets GitHub make the tag at the built commit, as Herb's Download Manager's does. The version moves to 1.2, past the 1.1.81 and 1.1.54 copies already installed, since the recreated history counts fewer commits.
   - [x] Mac
 - [x] 2026-12-19 (Linux): **Installing the Flatpak warned that the GNOME 49 runtime is end-of-life** (since 2026-10-18). The Flatpak now uses GNOME 51, the newest runtime on Flathub.
@@ -202,6 +202,18 @@ Items marked *found in testing* were found while testing other work, not reporte
 - [x] 2026-12-19 (Mac, *found in the scan after Contacts Optimizer 0.3.0*): **The Mac program named my home folder.** Panic messages keep the source files' paths, so v1.2.1's herbs-terminal held `/Users/<me>/...` paths. `macos/scripts/build.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first).
   - [x] Mac
 - [x] 2026-12-19 (Mac, *found in review*: the Designer, narrow-toolbar pictures): **The explorer's path in a narrow window read as one letter per folder.** At 502 points the Mac showed "… › n… › P… › t… › sub", and the "…" button's hover text listed nine whole paths. More of the farthest folders now fold, so the nearest folder reads whole ("… › P… › terminal › sub" on Linux and Windows), and the hover text lists the folders' names as the menu does.
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows
+- [x] 2026-12-19 (Linux, *found in the scan after the Mac fix*): **The portable Linux program named my home folder.** Like the Mac one, v1.2.1's and v1.2.24's `herbs-terminal-<version>-linux-x86_64` held `/home/<me>/.cargo/...` paths from panic messages (the Flatpak and Windows files were clean). `linux/scripts/portable.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first). The next release carries it.
+  - [x] Linux
+- [x] 2026-12-19 (Mac, *found in review*: the Designer, NE2's narrow pictures): **The path's hover texts in a narrow window.** The "…" button's hint followed the folder names straight on, so it could read as one more folder; a blank line now sets the hint apart there and in a folder's hover text. A folder's hover text broke its path inside a name (at the dash in "herbs-ui-tests-") and sat flush with the window's edge; now it breaks only after a separator and stays inside the window. The explorer's tests drew it 8 points inside the window's edges (kittest's margin), so "605 points" was really 589; they now draw it edge to edge, as the app does. The narrow pictures add the light "…" menu, both hover texts and this system's smallest width in light, take the dark resting one with the pointer off the path, and each has a `.controls.json` beside it: every control's place, and where each folder name's letters sit in its button. <!-- humanize: ok -->
+  - [x] Mac
+  - [x] Linux
+  - [x] Windows
+- [x] 2026-12-19 (Mac, *found in the slot waits*): **Linux checks queued for hours on the one Linux worker while the Mac's Linux VM sat idle.** `scripts/check.sh` now takes a Linux slot and runs its Linux check on whichever of the Linux worker and the Mac's Linux VM is free first; a set `HT_LINUX_HOST` pins it to one machine.
+  - [x] Mac
+- [x] 2026-12-19 (all systems, *found in review*: the Designer, NE3's narrow pictures): **The path's folder names sat off centre in their buttons.** They were centred on the font's line, whose room below the letters differs by system font, so they sat 1 pt low on Windows, half a point low on the Mac and 0.75 pt high on Linux. Each name now centres a capital letter's height in its button, so all of them share one baseline; the "…" button for the folded folders centres its dots. The narrow pictures' test checks both on every system. <!-- humanize: ok -->
   - [x] Mac
   - [x] Linux
   - [x] Windows

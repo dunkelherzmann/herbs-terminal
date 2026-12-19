@@ -248,6 +248,7 @@ When the app gains a feature, add it here with the next free id in its group.
 - **Y3** Password fields have visible labels.
 - **Y4** Resizing follows Reduce Motion; visual bell limited to twice a second.
 - **Y5** Accessibility identifiers on the toolbar buttons, for the tests.
+- **Y6** Screen readers get the window's current size, also after it is resized.
 
 ## Z: Safety and storage
 

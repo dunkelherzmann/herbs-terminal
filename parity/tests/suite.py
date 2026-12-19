@@ -252,12 +252,6 @@ class Context:
             raise Outcome("broken", f"AT-SPI couldn't read the window: {error}: {result.stderr.strip()[-300:]}")
         if isinstance(nodes, dict) and nodes.get("error"):
             raise Outcome("broken", f"AT-SPI: {nodes['error']} ({press})")
-        # On Wayland AT-SPI keeps the main window's first size (826 x 519) after the app sizes it to its grid
-        # (AF1-atspi-window-frame): take the size the window draws at from the app.
-        windows = [n for n in nodes if n.get("role") == "Window" and n.get("depth", 0) == 0 and n.get("rect")]
-        size = ((self.state().get("windows") or [{}])[0]).get("size") if windows else None
-        if size:
-            windows[0]["rect"] = windows[0]["rect"][:2] + [round(size[0], 2), round(size[1], 2)]
         return nodes
 
     def unverified(self, reason):
@@ -4052,6 +4046,34 @@ def _(c):
     nodes = c.uia(need=tuple(expected))
     missing = [i for i in expected if not uia_node(nodes, i)]
     c.expect(not missing, f"identifiers missing from the accessibility tree: {missing}")
+def frame_size(nodes):
+    """The main window's size as screen readers get it: its frame, the first window at the top of the tree."""
+    frame = next((n for n in nodes if n.get("role") == "Window" and n.get("depth", 0) == 0 and n.get("rect")), None)
+    return frame["rect"][2:] if frame else None
+@test("Y6", "The window's size on the accessibility bus follows the window")
+def _(c):
+    # On Wayland the window takes a size the app asks for at once, with no resize event, so the frame screen readers
+    # read kept the window's first size (AF1). The Mac and Windows report it from a resize event.
+    c.only("linux", reason="the Mac and Windows send a resize event, which AccessKit already follows")
+    def matches(size):
+        frame = frame_size(c.uia())
+        return frame is not None and abs(frame[0] - size[0]) < 1.5 and abs(frame[1] - size[1]) < 1.5, frame
+    def settled(size):
+        # AccessKit gets a new size on the window's next frame: give it a few.
+        deadline = time.time() + 5
+        ok, frame = matches(size)
+        while not ok and time.time() < deadline:
+            time.sleep(0.5)
+            ok, frame = matches(size)
+        return ok, frame
+    size = c.window()["size"]
+    ok, frame = settled(size)
+    c.expect(ok, f"the window draws at {size} but AT-SPI reports its frame as {frame}")
+    c.bridge.call("resize-grid", columns=90, rows=26)
+    s = c.until(lambda s: c.window(s).get("size") and abs(c.window(s)["size"][0] - size[0]) > 10, "the window didn't take the 90 × 26 size")
+    resized = c.window(s)["size"]
+    ok, frame = settled(resized)
+    c.expect(ok, f"after the resize the window draws at {resized} but AT-SPI still reports its frame as {frame}")
 @test("Z1", "Settings and profiles that can't be read are set aside, not overwritten")
 def _(c):
     c.bridge.call("profile-add", name="Z1 Before")

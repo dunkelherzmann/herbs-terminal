@@ -453,8 +453,11 @@ pub struct Explorer {
     focus_filter: bool,
     location: Option<String>,
     focus_location: bool,
-    /// The path's segments as last drawn: name, folder and place on screen (the test bridge clicks them).
-    crumbs_drawn: std::cell::RefCell<Vec<(String, String, Rect, String)>>,
+    /// The path's segments as last drawn: name, folder, place on screen (the test bridge clicks them), the text shown
+    /// and where its letters' ink sits (so a test can measure the text's place in its button).
+    crumbs_drawn: std::cell::RefCell<Vec<Crumb>>,
+    /// The "…" button for the folded folders as last drawn, and where its dots' ink sits.
+    fold_drawn: std::cell::Cell<Option<(Rect, Rect)>>,
     /// Where "Open with Administrator Mode…" was last drawn, while a folder can't be listed (for the test bridge).
     admin_offer_drawn: Option<Rect>,
     clear_drawn: Option<Rect>,
@@ -535,6 +538,7 @@ impl Explorer {
             location: None,
             focus_location: false,
             crumbs_drawn: Default::default(),
+            fold_drawn: Default::default(),
             admin_offer_drawn: None,
             clear_drawn: None,
             rename: None,
@@ -844,9 +848,10 @@ impl Explorer {
             "loading": self.loading,
             "editingLocation": self.location.is_some(),
             "adminOffer": self.admin_offer_drawn.filter(|_| self.error.is_some()).map(|r| [r.min.x, r.min.y, r.width(), r.height()]),
-            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown)| {
-                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()]})
+            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown, ink, cap)| {
+                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()], "cap": [cap.min.x, cap.min.y, cap.width(), cap.height()]})
             }).collect::<Vec<_>>(),
+            "fold": self.fold_drawn.get().map(|(r, ink)| serde_json::json!({"rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()]})),
             // The bridge's words: running, completed, cancelled, or "failed: why".
             "transfers": self.transfers.iter().map(|t| {
                 let state = match &t.state {
@@ -2257,6 +2262,7 @@ impl Explorer {
         let mut chosen = None;
         let mut drawn = self.crumbs_drawn.borrow_mut();
         drawn.clear();
+        self.fold_drawn.set(None);
         let chevron = |x: &mut f32| {
             // A tall thin chevron, 3.5 by 11.5 points, as the original's path bar draws it.
             let c = pos2(*x + CHEVRON / 2.0 - 1.0, rect.center().y);
@@ -2264,6 +2270,17 @@ impl Explorer {
             painter.line_segment([c + vec2(-1.75, -5.75), c + vec2(1.75, 0.0)], stroke);
             painter.line_segment([c + vec2(1.75, 0.0), c + vec2(-1.75, 5.75)], stroke);
             *x += CHEVRON;
+        };
+        // Where a name's text goes in its button: the regular font's capital height centred, so every name, the bold
+        // current folder too, sits on one baseline, centred on its letters rather than on the font's line (whose room
+        // below the baseline differs by system font). Returns the text's place and where a capital's ink sits there.
+        let cap = ink(&painter.layout_no_wrap("H".into(), FontId::proportional(13.0), chrome.text));
+        let place = |segment: Rect, galley: &egui::Galley| {
+            let centre = if cap.is_finite() { cap.center().y } else { galley.size().y / 2.0 };
+            let ppp = ui.ctx().pixels_per_point();
+            let y = ((segment.center().y - centre) * ppp).round() / ppp;
+            let pos = pos2(segment.left() + 4.0, y);
+            (pos, cap.translate(pos.to_vec2()))
         };
         let mut items: Vec<(Option<usize>, std::sync::Arc<egui::Galley>)> = Vec::new();
         if folded > 0 {
@@ -2284,10 +2301,17 @@ impl Explorer {
                 let response = ui.interact(segment, self.id.with("crumbs-folded"), Sense::click());
                 let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
                 painter.rect_filled(segment, 4.0, fill);
-                painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
+                // A lone "…" has no capitals to line up with: its dots are centred in the button, as the round
+                // buttons' glyphs are.
+                let dots = ink(&galley);
+                let pos = if dots.is_finite() { pos2(segment.left() + 4.0, segment.center().y - dots.center().y) } else { place(segment, &galley).0 };
+                let ppp = ui.ctx().pixels_per_point();
+                let pos = pos2(pos.x, (pos.y * ppp).round() / ppp);
+                self.fold_drawn.set(Some((segment, dots.translate(pos.to_vec2()))));
+                painter.galley(pos, galley, chrome.text);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
                 let list = segments[..folded].iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\n");
-                let response = response.on_hover_text(format!("{list}\nClick to open one of these folders."));
+                let response = response.on_hover_text(format!("{list}\n\nClick to open one of these folders."));
                 egui::Popup::menu(&response).align(egui::RectAlign::BOTTOM_START).show(|ui| {
                     for (name, path) in &segments[..folded] {
                         if ui.button(name.as_str()).on_hover_text(path.as_str()).clicked() {
@@ -2299,13 +2323,20 @@ impl Explorer {
                 continue;
             };
             let (name, path) = &segments[index];
-            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string()));
+            let (text_pos, cap) = place(segment, &galley);
+            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string(), ink(&galley).translate(text_pos.to_vec2()), cap));
             let response = ui.interact(segment, self.id.with(("crumb", index)), Sense::click());
             let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
             painter.rect_filled(segment, 4.0, fill);
-            painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
+            painter.galley(text_pos, galley, chrome.text);
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-            if response.on_hover_text(format!("{path}\nClick to open this folder.")).clicked() {
+            let hint = |ui: &mut egui::Ui| {
+                let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 16.0).min(ui.style().spacing.tooltip_width);
+                ui.set_max_width(room);
+                let text = format!("{}\n\nClick to open this folder.", path_lines(ui, path, room));
+                ui.label(text);
+            };
+            if response.on_hover_ui(hint).clicked() {
                 chosen = Some(path.clone());
             }
         }
@@ -2926,6 +2957,40 @@ fn elide_end(ui: &egui::Ui, text: &str, font: FontId, width: f32) -> String {
         }
     }
     "…".into()
+}
+
+/// A path folder as last drawn: name, folder, button, the text shown, its letters' ink and a capital's ink there.
+type Crumb = (String, String, Rect, String, Rect, Rect);
+
+/// A path for a hover text `room` points wide, broken into lines after its separators, so a long path wraps between
+/// folder names rather than inside one (egui would break at a "-" or "." first).
+fn path_lines(ui: &egui::Ui, path: &str, room: f32) -> String {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = |text: &str| ui.painter().layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE).size().x;
+    let mut lines: Vec<String> = vec![String::new()];
+    for piece in path.split_inclusive(['/', '\\']) {
+        let line = lines.last_mut().unwrap();
+        if !line.is_empty() && width(&format!("{line}{piece}")) > room {
+            lines.push(piece.to_string());
+        } else {
+            line.push_str(piece);
+        }
+    }
+    lines.join("\n")
+}
+
+/// Where a laid-out text's letters put ink, relative to its galley: the box around every drawn glyph.
+fn ink(galley: &egui::Galley) -> Rect {
+    let mut ink = Rect::NOTHING;
+    for row in &galley.rows {
+        for glyph in &row.glyphs {
+            if !glyph.uv_rect.is_nothing() {
+                let min = row.pos + glyph.pos.to_vec2() + glyph.uv_rect.offset;
+                ink = ink.union(Rect::from_min_size(min, glyph.uv_rect.size));
+            }
+        }
+    }
+    ink
 }
 
 /// A rounded, filled navigation button with an icon, for the location bar.
