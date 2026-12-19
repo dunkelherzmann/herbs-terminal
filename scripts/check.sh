@@ -8,12 +8,15 @@
 #
 # Linux and Windows are reached through Master Control (mc-exec), by the names linux and windows, or HT_LINUX_HOST and
 # HT_WINDOWS_HOST (from the environment or an untracked scripts/hosts.env). They test the last commit, sent as files.
+# With slot.py, the Linux check runs on whichever of linux (the Linux worker) and linux-vm (the Mac's arm64 Linux VM)
+# is free first; a set HT_LINUX_HOST pins it to that one machine.
 # One line per machine; logs go to .build/check/<machine>.log. Exits non-zero if any failed.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 2
 [ -f scripts/hosts.env ] && . scripts/hosts.env
 LINUX="${HT_LINUX_HOST:-linux}" WINDOWS="${HT_WINDOWS_HOST:-windows}"
+PINNED="${HT_LINUX_HOST:+yes}"
 LOGS="$ROOT/.build/check"
 mkdir -p "$LOGS"
 rm -f "$LOGS"/*.status "$LOGS"/*.log
@@ -22,13 +25,30 @@ MACHINES="${*:-mac linux windows}"
 # answering, reroute and don't hold work for it) isn't run: its line reads "<machine>: skipped (down), owed", and
 # `slot.py owe` adds this commit to the queue's owed-checks.md, to run once it answers. Without slot.py all run.
 SLOT="$HOME/.agents/library/owner-preferences/scripts/slot.py"
+# The Linux check holds a Linux slot: linux|linux-vm, the first free (slot.py names it in {lane}, also its Master
+# Control name), as the linux slot waited 3,508 min in a day while linux-vm ran nothing (2026-12-19). Its steps need no
+# desktop (GitHub's headless Ubuntu runs the same). A pinned host holds its own lane's slot (linux for any other name).
+LINUX_SLOT="linux|linux-vm" LINUX_HOST="{lane}"
+if [ -n "$PINNED" ]; then
+    LINUX_HOST="$LINUX"
+    case "$LINUX" in linux-vm) LINUX_SLOT=linux-vm ;; *) LINUX_SLOT=linux ;; esac
+fi
 DOWN=""
 if [ -f "$SLOT" ]; then
     up=""
     for m in $MACHINES; do
-        if [ "$m" != mac ] && python3 "$SLOT" down "$m"; then DOWN="$DOWN $m"; else up="$up $m"; fi
+        # Linux is down only when every lane it may take is.
+        down=""
+        if [ "$m" != mac ]; then
+            down=yes lanes="$m"
+            [ "$m" = linux ] && lanes="$(printf '%s' "$LINUX_SLOT" | tr '|' ' ')"
+            for lane in $lanes; do python3 "$SLOT" down "$lane" || down=""; done
+        fi
+        if [ -n "$down" ]; then DOWN="$DOWN $m"; else up="$up $m"; fi
     done
     MACHINES="${up# }"
+else
+    LINUX_HOST="$LINUX"
 fi
 [ -z "$(git status --porcelain)" ] || echo "check.sh: there are uncommitted changes; Linux and Windows test the last commit" >&2
 COMMIT="$(git rev-parse --short HEAD)"
@@ -45,8 +65,11 @@ for machine in $MACHINES; do
         ;;
     linux)
         # The build folder stays between checks, so only what changed is built again.
-        (mc-exec "$LINUX" --put "$TAR" "/tmp/$DIR.tar" \
-         && mc-exec "$LINUX" --timeout 3500 ". \$HOME/.cargo/env 2>/dev/null; D=\$HOME/.cache/$DIR; mkdir -p \$D && cd \$D && find . -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} + && tar -xf /tmp/$DIR.tar && rm -f /tmp/$DIR.tar && $STEPS"
+        REMOTE=". \$HOME/.cargo/env 2>/dev/null; D=\$HOME/.cache/$DIR; mkdir -p \$D && cd \$D && find . -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} + && tar -xf /tmp/$DIR.tar && rm -f /tmp/$DIR.tar && $STEPS"
+        # shellcheck disable=SC2016 # expanded by the inner sh
+        set -- sh -c 'echo "check.sh: Linux check on $1"; mc-exec "$1" --put "$2" "/tmp/$3.tar" && mc-exec "$1" --timeout 3500 "$4"' \
+            sh "$LINUX_HOST" "$TAR" "$DIR" "$REMOTE"
+        (if [ -f "$SLOT" ]; then python3 "$SLOT" run "$LINUX_SLOT" --who "check.sh $COMMIT" -- "$@"; else "$@"; fi
          echo $? >"$LOGS/linux.status") >"$LOGS/linux.log" 2>&1 &
         ;;
     windows)

@@ -11,11 +11,18 @@ import { fileURLToPath } from "node:url";
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 
-// The stand-in slot.py: run executes the command, down answers from $STUB_DOWN, owe prints and logs.
+// The stand-in slot.py: run takes the first lane of linux|linux-vm not in $STUB_DOWN and runs the command with {lane}
+// and SLOT_LANE set to it, as slot.py does, logging "slot RESOURCE"; down answers from $STUB_DOWN, owe prints and logs.
 const slot = `import os, subprocess, sys
 a = sys.argv[1:]
 if a[0] == "run":
-    sys.exit(subprocess.call(a[a.index("--") + 1:]))
+    open(os.environ["LOG"], "a").write("slot %s\\n" % a[1])
+    lanes = a[1].split("|")
+    lane = next((l for l in lanes if l not in os.environ.get("STUB_DOWN", "").split()), lanes[0])
+    cmd = a[a.index("--") + 1:]
+    if len(lanes) > 1:
+        cmd = [c.replace("{lane}", lane) for c in cmd]
+    sys.exit(subprocess.call(cmd, env=dict(os.environ, SLOT_LANE=lane)))
 if a[0] == "down":
     sys.exit(0 if a[1] in os.environ.get("STUB_DOWN", "").split() else 1)
 if a[0] == "owe":
@@ -34,7 +41,7 @@ echo "ok 1 - stub"
 exit 0
 `;
 
-function check(machines, { down = "", failHost = "" } = {}) {
+function check(machines, { down = "", failHost = "", linuxHost = "" } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-down-test-"));
     try {
         const repo = path.join(dir, "repo"), home = path.join(dir, "home"), log = path.join(dir, "log");
@@ -50,6 +57,7 @@ function check(machines, { down = "", failHost = "" } = {}) {
         git("add", "."); git("commit", "-qm", "base");
         const env = { ...process.env, HOME: home, PATH: `${path.join(repo, "scripts")}:${process.env.PATH}`, LOG: log, STUB_DOWN: down, FAIL_HOST: failHost };
         for (const name of Object.keys(env)) if (/(^|_)(LINUX|WINDOWS)_HOST$/.test(name)) delete env[name];
+        if (linuxHost) env.HT_LINUX_HOST = linuxHost;
         const run = spawnSync("sh", [path.join(repo, "scripts/check.sh"), ...machines], { encoding: "utf8", env, cwd: repo });
         let calls = [];
         try { calls = [...new Set(fs.readFileSync(log, "utf8").trim().split("\n"))].sort(); } catch {}
@@ -64,7 +72,30 @@ test("Linux and Windows up: both run and pass, nothing is owed", () => {
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /^linux: passed/m);
     assert.match(r.out, /^windows: passed/m);
-    assert.deepEqual(r.calls, ["mc-exec linux", "mc-exec windows"]);
+    assert.deepEqual(r.calls, ["mc-exec linux", "mc-exec windows", "slot linux|linux-vm"]);
+});
+
+test("The Linux worker down: the Linux check runs on linux-vm, and nothing is owed", () => {
+    const r = check(["linux"], { down: "linux" });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /^linux: passed/m);
+    assert.deepEqual(r.calls, ["mc-exec linux-vm", "slot linux|linux-vm"]);
+});
+
+test("HT_LINUX_HOST pins the Linux check to that machine and its own slot", () => {
+    const vm = check(["linux"], { linuxHost: "linux-vm" });
+    assert.equal(vm.status, 0, vm.out);
+    assert.deepEqual(vm.calls, ["mc-exec linux-vm", "slot linux-vm"]);
+    const other = check(["linux"], { linuxHost: "zbook" });
+    assert.equal(other.status, 0, other.out);
+    assert.deepEqual(other.calls, ["mc-exec zbook", "slot linux"]);
+});
+
+test("The pinned Linux machine down: skipped and owed, though linux-vm is up", () => {
+    const r = check(["linux"], { down: "linux", linuxHost: "linux" });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /^linux: skipped \(down\), owed$/m);
+    assert.deepEqual(r.calls, [`owe linux ${r.repo}`]);
 });
 
 test("Windows down: skipped and owed, and the run passes on Linux", () => {
@@ -73,7 +104,7 @@ test("Windows down: skipped and owed, and the run passes on Linux", () => {
     assert.match(r.out, /^linux: passed/m);
     assert.match(r.out, /^windows: skipped \(down\), owed$/m);
     assert.doesNotMatch(r.out, /^windows: (passed|FAILED)/m);
-    assert.deepEqual(r.calls, ["mc-exec linux", `owe windows ${r.repo}`]);
+    assert.deepEqual(r.calls, ["mc-exec linux", `owe windows ${r.repo}`, "slot linux|linux-vm"]);
 });
 
 test("Windows down and Linux failing: the run still fails", () => {
@@ -83,8 +114,8 @@ test("Windows down and Linux failing: the run still fails", () => {
     assert.match(r.out, /^windows: skipped \(down\), owed$/m);
 });
 
-test("Both down: nothing runs, both owed, the run passes", () => {
-    const r = check(["linux", "windows"], { down: "linux windows" });
+test("Both down (Linux's every lane): nothing runs, both owed, the run passes", () => {
+    const r = check(["linux", "windows"], { down: "linux linux-vm windows" });
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /^linux: skipped \(down\), owed$/m);
     assert.match(r.out, /^windows: skipped \(down\), owed$/m);
@@ -92,7 +123,7 @@ test("Both down: nothing runs, both owed, the run passes", () => {
 });
 
 test("Only Linux asked for and it is down: nothing runs, it is owed, and the run says nothing ran", () => {
-    const r = check(["linux"], { down: "linux" });
+    const r = check(["linux"], { down: "linux linux-vm" });
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /^linux: skipped \(down\), owed$/m);
     assert.match(r.out, /nothing ran/);
