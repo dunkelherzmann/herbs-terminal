@@ -587,6 +587,11 @@ impl Explorer {
         self.trash = trash;
     }
 
+    /// The drives under Devices (tests give their own, since a test machine's drives can't be chosen).
+    pub fn set_devices(&mut self, devices: Vec<Place>) {
+        self.devices = devices;
+    }
+
     /// The folder shown.
     pub fn folder(&self) -> String {
         self.folder.clone()
@@ -3114,7 +3119,14 @@ fn place_row(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, name: &str, path: &
     ui.painter_at(clip).text(pos2(clip.left(), rect.center().y), Align2::LEFT_CENTER, shown, FontId::proportional(13.0), chrome.text);
     // A list item, not a button: Windows reports "selected" only for list items, tabs and the like.
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, current, name));
-    response.on_hover_text(format!("{name}\nOpen {path}"))
+    // The full name, then the path broken after its separators, as the path's folders have it; screen readers get it
+    // unbroken.
+    describe(&response, &format!("{name}\nOpen {path}"));
+    response.on_hover_ui(|ui| {
+        let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 16.0).min(ui.style().spacing.tooltip_width);
+        ui.set_max_width(room);
+        ui.label(format!("{name}\n{}", path_lines(ui, &format!("Open {path}"), room)));
+    })
 }
 
 /// The hover text as the control's accessible description, as egui's own `on_hover_text` sets it (a hover text placed

@@ -637,6 +637,57 @@ fn path_bar_centred_at_1x() {
     }
 }
 
+/// A drive whose name is too long for the side pane ends in "…" there; its hover text has the whole name on a line of
+/// its own, then the path broken after its separators, inside Linux's default window, dark and light, and screen
+/// readers get both unbroken (NE8b).
+#[test]
+fn long_device_name_reads_whole_in_its_hover_text() {
+    let name = "ubuntu-upgrade-2026-12-19-backup";
+    let width = 605.0;
+    for dark in [true, false] {
+        let look = if dark { "" } else { "-light" };
+        let dir = temp_dir(&format!("device-hover{look}")).join("a-folder-whose-long-name-makes-the-path-wrap");
+        // Kept out of the folder shown, so the file list has no row of the same name.
+        let (shown_folder, drive) = (dir.join("home"), dir.join("mnt").join(name));
+        std::fs::create_dir_all(&drive).unwrap();
+        std::fs::create_dir_all(&shown_folder).unwrap();
+        let mut explorer = Explorer::new(shown_folder.display().to_string());
+        explorer.set_devices(vec![ht_core::fileops::Place { name: name.into(), icon: "drive", path: drive.clone() }]);
+        let mut harness = sized(&dir, explorer, dark, [width, 423.0]);
+        harness.run();
+        // The pane leaves a name 112 points (170 less the icon's 46 and the 12 after it); this one is wider.
+        let wide = harness.ctx.fonts_mut(|f| f.layout_no_wrap(name.into(), egui::FontId::proportional(13.0), egui::Color32::WHITE).size().x);
+        assert!(wide > 112.0, "{name} is {wide} points wide and fits the side pane: nothing is cut");
+        let full = format!("{name}\nOpen {}", drive.display());
+        let row = harness.get_by_label(name);
+        let node = egui_kittest::kittest::NodeT::accesskit_node(&row);
+        assert_eq!(node.description().as_deref(), Some(full.as_str()), "the drive's row doesn't describe itself to screen readers");
+        row.hover();
+        for _ in 0..40 {
+            harness.step();
+        }
+        harness.run();
+        let start = format!("{name}\nOpen");
+        let tip = harness.get_by_label_contains(&start);
+        let shown = tip.rect();
+        let margin = harness.ctx.global_style().spacing.menu_margin;
+        assert!(shown.left() - margin.left as f32 >= 0.0 && shown.right() + margin.right as f32 <= width, "the drive's hover text at {shown:?} runs out of a window {width} points wide");
+        let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
+        let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], name, "the hover text's first line isn't the drive's whole name: {text:?}");
+        assert!(lines.len() >= 3, "the test's path needs two lines at {width} points: {text:?}");
+        assert!(lines[1..lines.len() - 1].iter().all(|l| l.ends_with('/') || l.ends_with('\\')), "the path breaks inside a folder name: {text:?}");
+        assert_eq!(lines[1..].concat(), format!("Open {}", drive.display()), "the hover text's path isn't the drive's: {text:?}");
+        // Each line is one row of the hover text's font: none wraps again.
+        let font = egui::TextStyle::Body.resolve(&harness.ctx.global_style());
+        let row = harness.ctx.fonts_mut(|f| f.row_height(&font));
+        let rows = lines.len() as f32;
+        assert!((shown.height() - rows * row).abs() < row / 2.0, "the drive's hover text wraps inside a line: {text:?} is {} points high, {rows} rows of {row}", shown.height());
+        narrow_picture(&mut harness, &format!("explorer-narrow-605-hover-device{look}"));
+    }
+}
+
 /// Another test run's folders stay while it runs: Windows took every other process for gone, so a run starting beside
 /// this one swept its folders away and the explorer's file tests failed together (WF1).
 #[test]
