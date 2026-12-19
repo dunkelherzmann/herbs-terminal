@@ -3948,6 +3948,12 @@ def _(c):
     pane = c.until(lambda s: "NEWLINE7" in (c.pane(s).get("announcement") or ""), "new output isn't announced")
     announcement = c.pane(pane)["announcement"]
     c.expect("echo" not in announcement, f"the announcement repeats the typed command: {announcement!r}")
+    # Screen readers get it from a live region of its own, not only the bridge.
+    live = uia_node(c.uia(need=("terminal.announcement",)), "terminal.announcement")
+    c.expect(live and "NEWLINE7" in (live.get("name") or ""), f"the announcement isn't a live region screen readers see: {live!r}")
+    # Output that comes a while after Return is read too, its first line included.
+    c.run('sleep 1; echo SL""OW9', "ping -n 2 127.0.0.1 >nul & echo SL^OW9", settle=0.2)
+    pane = c.until(lambda s: "SLOW9" in (c.pane(s).get("announcement") or ""), "output that comes late isn't announced")
 
 
 @test("Y1", "Hints name this computer and its keys: Show File Explorer, the find bar's buttons and options")

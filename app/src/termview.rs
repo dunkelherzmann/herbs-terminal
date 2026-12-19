@@ -116,6 +116,147 @@ pub struct PaneUi {
     pub link_shown: bool,
     /// The mark the last Jump to Previous or Next Mark went to, and when, so the line shows a moment's tint.
     pub mark_at: Option<(Line, Instant)>,
+    /// What screen readers have been told of the output.
+    pub heard: Heard,
+}
+
+// MARK: Announcing output
+
+/// How long the screen has to stay still before its new lines are announced: a command printing many lines is read
+/// once, when it's done, not line by line.
+const QUIET: Duration = Duration::from_millis(250);
+
+/// New output for screen readers. The finished lines above the cursor are compared with those already announced;
+/// the line the cursor sat on then is where the next command was typed, and isn't read again.
+#[derive(Default)]
+pub struct Heard {
+    /// The finished lines when the screen last settled.
+    said: Vec<String>,
+    /// The cursor's line then (the prompt), once `said` has been taken: the line typed on, to leave out.
+    typed: Option<String>,
+    /// The screen as last seen (finished lines, then the cursor's line), and when it last changed.
+    seen: Option<(Vec<String>, String)>,
+    changed: Option<Instant>,
+    /// Take the screen as it is without announcing it: after a resize, a full-screen program, or a frame the pane
+    /// wasn't drawn or didn't have the focus.
+    rebase: bool,
+    grid: (u16, u16),
+    pass: u64,
+    /// Announcements up to this count were made before the pane was last hidden: shown again, it doesn't repeat them.
+    muted: u64,
+    /// The last thing announced, and how many announcements there have been (each goes out as a new node, so the
+    /// same text twice is still read twice).
+    pub announcement: String,
+    pub count: u64,
+}
+
+/// The finished lines at the bottom of the screen, and the cursor's line (a wrapped line counts once). None while a
+/// full-screen program has the screen.
+fn finished_lines(session: &Session) -> Option<(Vec<String>, String)> {
+    let term = session.term.lock();
+    if term.mode().contains(TermMode::ALT_SCREEN) {
+        return None;
+    }
+    let grid = term.grid();
+    let cursor = grid.cursor.point.line;
+    let mut top = cursor;
+    while top.0 > 0 && grid[Line(top.0 - 1)][term.last_column()].flags.contains(Flags::WRAPLINE) {
+        top = Line(top.0 - 1);
+    }
+    let done = if top.0 > 0 {
+        term.bounds_to_string(Point::new(Line(0), Column(0)), Point::new(Line(top.0 - 1), term.last_column())).lines().map(|l| l.trim_end().to_string()).collect()
+    } else {
+        Vec::new()
+    };
+    let input = term.bounds_to_string(Point::new(top, Column(0)), Point::new(cursor, term.last_column())).trim_end().to_string();
+    Some((done, input))
+}
+
+/// The lines of `now` that weren't there in `before` (the finished lines when the screen last settled), leaving out
+/// the line typed on then: `typed` holds what it showed (the prompt). That's the first new line with text, when it
+/// starts with the prompt; blank lines before it go too (Windows' console can leave one). With no prompt shown then
+/// (a command still running), every new line is output.
+pub fn new_lines(before: &[String], now: &[String], typed: Option<&str>) -> Vec<String> {
+    let fresh = 'fresh: {
+        if before.is_empty() {
+            break 'fresh now;
+        }
+        // The output scrolled the screen up by `s` lines: the old lines still on it are at its top.
+        for s in 0..before.len() {
+            let kept = &before[s..];
+            if now.len() >= kept.len() && now[..kept.len()] == *kept {
+                break 'fresh &now[kept.len()..];
+            }
+        }
+        // All of it scrolled away, the typed line too.
+        return now.to_vec();
+    };
+    let prompt = typed.map(str::trim_end).unwrap_or("");
+    match fresh.iter().position(|l| !l.is_empty()) {
+        Some(at) if !prompt.is_empty() && fresh[at].starts_with(prompt) => fresh[at + 1..].to_vec(),
+        _ => fresh.to_vec(),
+    }
+}
+
+/// Watches the screen for new output and announces it once it settles; returns when to look again.
+pub fn listen(session: &Session, heard: &mut Heard, listening: bool, pass: u64, now: Instant) -> Option<Duration> {
+    if pass > heard.pass + 1 {
+        heard.muted = heard.count;
+    }
+    if !listening || pass > heard.pass + 1 || (session.columns, session.rows) != heard.grid {
+        heard.rebase = true;
+    }
+    heard.pass = pass;
+    heard.grid = (session.columns, session.rows);
+    let Some(screen) = finished_lines(session) else {
+        heard.rebase = true;
+        heard.seen = None;
+        return None;
+    };
+    if heard.seen.as_ref() != Some(&screen) {
+        heard.seen = Some(screen);
+        heard.changed = Some(now);
+        return Some(QUIET);
+    }
+    let waited = now.duration_since(heard.changed?);
+    if waited < QUIET {
+        return Some(QUIET - waited);
+    }
+    heard.changed = None;
+    let (done, input) = screen;
+    if std::mem::take(&mut heard.rebase) {
+        heard.said = done;
+        heard.typed = Some(input);
+        return None;
+    }
+    let text = new_lines(&heard.said, &done, heard.typed.as_deref()).join("\n");
+    // While only the cursor's line changed (a command being typed, or edited after a pause), the prompt seen before
+    // typing stays the one to look for.
+    if done != heard.said || heard.typed.is_none() {
+        heard.typed = Some(input);
+    }
+    heard.said = done;
+    let text = text.trim_matches('\n');
+    if !text.trim().is_empty() {
+        heard.announcement = text.to_string();
+        heard.count += 1;
+    }
+    None
+}
+
+/// The node screen readers announce: a polite live region with the last new output, beside the terminal.
+fn announce(ui: &egui::Ui, id: egui::Id, at: Pos2, heard: &Heard) {
+    if heard.count <= heard.muted {
+        return;
+    }
+    let id = id.with("announcement").with(heard.count);
+    ui.interact(Rect::from_min_size(at, Vec2::ZERO), id, Sense::hover());
+    ui.ctx().accesskit_node_builder(id, |node| {
+        node.set_role(egui::accesskit::Role::Status);
+        node.set_live(egui::accesskit::Live::Polite);
+        node.set_author_id("terminal.announcement");
+        node.set_label(heard.announcement.as_str());
+    });
 }
 
 // MARK: Marks
@@ -456,6 +597,10 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, id: egui::Id, session: &mut Session, 
     let origin = rect.min + Vec2::new(PAD_X, PAD_Y + 2.0);
     pane.origin = origin;
     describe_screen(ui, id, session, look, origin);
+    if let Some(wait) = listen(session, &mut pane.heard, focused, ctx.cumulative_pass_nr(), Instant::now()) {
+        ctx.request_repaint_after(wait);
+    }
+    announce(ui, id, origin, &pane.heard);
     let to_point = |pos: Pos2, display_offset: usize| -> (Point, Side) {
         let x = ((pos.x - origin.x) / cell.x).max(0.0);
         let col = (x.floor() as usize).min(columns as usize - 1);
@@ -1481,6 +1626,45 @@ mod find_tests {
         assert!(matches(&r, "abc"));
         r.query = "(".into();
         assert!(r.pattern().is_none(), "an incomplete regular expression finds nothing");
+    }
+}
+
+#[cfg(test)]
+mod announce_tests {
+    use super::new_lines;
+
+    fn lines(text: &str) -> Vec<String> {
+        text.split('|').filter(|l| !l.is_empty()).map(String::from).collect()
+    }
+
+    #[test]
+    fn new_output_is_read_without_the_typed_command() {
+        // The prompt line, now holding the typed command, is the first new line; the output follows it.
+        let p = Some("$");
+        assert_eq!(new_lines(&lines("login|"), &lines("login|$ echo hi|hi|"), p), lines("hi|"));
+        // Output that scrolled the screen keeps only what's new.
+        assert_eq!(new_lines(&lines("a|b|c|"), &lines("c|$ seq 2|1|2|"), p), lines("1|2|"));
+        // After a clear, the command was typed on the top line.
+        assert_eq!(new_lines(&[], &lines("$ ls|x|"), p), lines("x|"));
+        // Windows' console can put a blank line above the typed one.
+        let old = vec!["a".to_string()];
+        let now = vec!["a".to_string(), String::new(), "$ echo NE^W".to_string(), "NEW".to_string()];
+        assert_eq!(new_lines(&old, &now, p), lines("NEW|"));
+        // Only the first line with text can be the typed one: a later line starting like the prompt is output.
+        let now = vec!["a".to_string(), "$ ls".to_string(), "x".to_string(), String::new(), "$ y".to_string()];
+        assert_eq!(new_lines(&old, &now, p), vec!["x".to_string(), String::new(), "$ y".to_string()]);
+        // A slow command: the screen settled after Return with the cursor on an empty line, so all that follows is
+        // output, its first line too.
+        assert_eq!(new_lines(&lines("$ sleep 1; echo hi|"), &lines("$ sleep 1; echo hi|hi|"), Some("")), lines("hi|"));
+        assert_eq!(new_lines(&lines("a|"), &lines("a|64 bytes|"), None), lines("64 bytes|"));
+        // Output that starts with no prompt (a job's "Done" above the prompt) is read whole.
+        assert_eq!(new_lines(&lines("a|"), &lines("a|[1]+ Done|"), p), lines("[1]+ Done|"));
+        // The first output of a new terminal is all read.
+        assert_eq!(new_lines(&[], &lines("Last login|"), None), lines("Last login|"));
+        // Output longer than the screen: everything on it is new.
+        assert_eq!(new_lines(&lines("a|b|"), &lines("7|8|9|"), p), lines("7|8|9|"));
+        // Typing without Return announces nothing.
+        assert!(new_lines(&lines("a|b|"), &lines("a|b|"), p).is_empty());
     }
 }
 

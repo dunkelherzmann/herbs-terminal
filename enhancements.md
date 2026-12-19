@@ -29,9 +29,9 @@ A box is ticked once the change has shipped. A request that covers several syste
   - [x] Mac: six Designer rounds; it passed on the pictures of 9f49571 (`.investigation/rust/look9/`), and my two corrections (a light title bar that stands apart, tabs on their own tiles) came after. Installed as 1.0.327; not merged to `main` yet.
   - [x] Linux: three Designer rounds; it passed on the Linux laptop's pictures (`.investigation/linux/look3/`), in GNOME's own colours; installed as the Flatpak 1.0.331.
   - [x] Windows: the Designer passed the PC's pictures of 9f49571 (`.investigation/compare-windows/look8/`); tests and lint clean at 9706007; installed as 1.0.327.
-- [ ] 2026-11-28 (Linux, Windows): **Screen readers are told about new output** (feature test Y1, second part): the terminal's text and caret line reach AT-SPI and UI Automation, but nothing announces what a command prints. The same on every system; read on the Mac too since 2026-11-30 (`.investigation/rust/mac-20d.json`). Spec §8 Accessibility. Known broken on every system in `parity/tests/run.py` (owed to crew piece AN1-announce-output).
-  - [ ] Linux
-  - [ ] Windows
+- [x] 2026-11-28 (Linux, Windows): **Screen readers are told about new output** (feature test Y1, second part): once the screen is still, the lines a command printed go to a polite live region beside the terminal (`terminal.announcement`), without the typed command line. Spec §8 Accessibility.
+  - [x] Linux: Y1 works at 989f9f7 (AT-SPI, private KWin session), late output too.
+  - [x] Windows: Y1 works at 989f9f7 (UI Automation), late output too; the Mac's too.
 - [ ] 2026-11-28 (Windows): **A typed `ssh` is followed in Windows PowerShell and Command Prompt.** On the Mac the shell integration announces where a typed ssh goes; Windows has none yet (Connect via SSH is followed). Feature tests S3, S8 and S9. Spec §4 Typed ssh. Known broken on Windows in `parity/tests/run.py` (owed to crew piece TS1-windows-typed-ssh).
   - [ ] Windows
 - [ ] 2026-11-28 (Windows): **The explorer follows a login typed into the terminal,** not only one with a key or the Connect password: a password typed there can't be handed to the explorer's own login, since Windows' ssh shares no connection. Spec §4 On Windows.
