@@ -2444,14 +2444,16 @@ impl Explorer {
             let row = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * ui.spacing().button_padding.y + 4.0;
             let button = 76.0;
             // egui draws a text edit's hint in the theme's weak text colour, whatever colour the hint is given; in
-            // light mode that grey is under 4.5:1 on the field. While it checks, the field is disabled and drawn at
-            // the theme's disabled opacity, so its hint starts further from the field's colour to stay at 4.5:1.
+            // light mode that grey is under 4.5:1 on the field. While it checks, the field is disabled: it takes the
+            // grey of a disabled button, as Sign In does, and is drawn at the theme's disabled opacity, so its hint
+            // starts further out to end up the resting hint's grey, at least 4.5:1 on that fill.
             let dark = ui.visuals().dark_mode;
-            match (dark, prompt.checking) {
-                (false, false) => ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66)),
-                (false, true) => ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x46)),
-                (true, true) => ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0xBE)),
-                (true, false) => {}
+            if prompt.checking {
+                let fill = ui.visuals().widgets.inactive.weak_bg_fill;
+                ui.visuals_mut().text_edit_bg_color = Some(fill);
+                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(if dark { 0xB4 } else { 0x40 }));
+            } else if !dark {
+                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66));
             }
             let field = ui.add_enabled(
                 !prompt.checking,
@@ -2461,8 +2463,10 @@ impl Explorer {
                     .min_size(vec2(0.0, row))
                     .desired_width(width - button - 8.0),
             );
-            field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Password"));
-            let field = field.on_hover_text(format!("Your password on {label}. It's kept in memory only while the tab is connected."));
+            let enabled = !prompt.checking;
+            field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, enabled, "Password"));
+            let hint = format!("Your password on {label}. It's kept in memory only while the tab is connected.");
+            let field = field.on_hover_text(hint.clone()).on_disabled_hover_text(hint);
             if prompt.focus {
                 field.request_focus();
                 prompt.focus = false;

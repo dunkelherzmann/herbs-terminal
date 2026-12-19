@@ -5,7 +5,7 @@ pictures' `.controls.json`, in points). `cargo test` writes the pictures to `tar
 
 ## Explorer: the Sign in bar
 
-When neither your SSH key nor the agent is let in, the explorer shows this in place of the files, centred in the
+On Windows, when neither your SSH key nor the agent is let in, the explorer shows this in place of the files, centred in the
 file area (826 by 487 point window, Mac; `app/tests/sign_in.rs` draws it on every system, light and dark, resting,
 checking, with an error and with the pointer over each control).
 
@@ -25,7 +25,8 @@ checking, with an error and with the pointer over each control).
 
 - The field and **Sign In** share their top and bottom; the row's height comes from the font, so Windows' taller
   font fits in every state.
-- While it checks, the field and **Sign In** are disabled (drawn at 80% opacity; the field's hint takes a stronger
-  grey then, so it and **Sign In** stay at least 4.5:1) and a spinner and **Signing in…** show below.
+- While it checks, the field and **Sign In** are disabled: drawn at 80% opacity, the field filled with a disabled
+  button's grey, its hint the same grey as at rest, every label at least 4.5:1. A spinner and **Signing in…** show
+  below.
 - A refused password puts the error line above the field.
 - Text fields keep their size and their text's place when hovered or focused; only the edge turns the accent colour.
