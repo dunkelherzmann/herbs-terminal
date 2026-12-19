@@ -142,6 +142,8 @@ pub struct Heard {
     rebase: bool,
     grid: (u16, u16),
     pass: u64,
+    /// Announcements up to this count were made before the pane was last hidden: shown again, it doesn't repeat them.
+    muted: u64,
     /// The last thing announced, and how many announcements there have been (each goes out as a new node, so the
     /// same text twice is still read twice).
     pub announcement: String,
@@ -171,8 +173,9 @@ fn finished_lines(session: &Session) -> Option<(Vec<String>, String)> {
 }
 
 /// The lines of `now` that weren't there in `before` (the finished lines when the screen last settled), leaving out
-/// the line typed on then: `typed` holds what it showed (the prompt). That's the first new line starting with the
-/// prompt, or else the first new line; blank lines before it go too (Windows' console can leave one).
+/// the line typed on then: `typed` holds what it showed (the prompt). That's the first new line with text, when it
+/// starts with the prompt; blank lines before it go too (Windows' console can leave one). With no prompt shown then
+/// (a command still running), every new line is output.
 pub fn new_lines(before: &[String], now: &[String], typed: Option<&str>) -> Vec<String> {
     let fresh = 'fresh: {
         if before.is_empty() {
@@ -188,19 +191,18 @@ pub fn new_lines(before: &[String], now: &[String], typed: Option<&str>) -> Vec<
         // All of it scrolled away, the typed line too.
         return now.to_vec();
     };
-    let Some(prompt) = typed.map(str::trim_end) else { return fresh.to_vec() };
-    let at = fresh.iter().position(|l| !prompt.is_empty() && l.starts_with(prompt)).unwrap_or_else(|| fresh.iter().position(|l| !l.is_empty()).unwrap_or(0));
-    let mut out = fresh.to_vec();
-    if at < out.len() && out[..at].iter().all(|l| l.is_empty()) {
-        out.drain(..=at);
-    } else if at < out.len() {
-        out.remove(at);
+    let prompt = typed.map(str::trim_end).unwrap_or("");
+    match fresh.iter().position(|l| !l.is_empty()) {
+        Some(at) if !prompt.is_empty() && fresh[at].starts_with(prompt) => fresh[at + 1..].to_vec(),
+        _ => fresh.to_vec(),
     }
-    out
 }
 
 /// Watches the screen for new output and announces it once it settles; returns when to look again.
 pub fn listen(session: &Session, heard: &mut Heard, listening: bool, pass: u64, now: Instant) -> Option<Duration> {
+    if pass > heard.pass + 1 {
+        heard.muted = heard.count;
+    }
     if !listening || pass > heard.pass + 1 || (session.columns, session.rows) != heard.grid {
         heard.rebase = true;
     }
@@ -240,7 +242,7 @@ pub fn listen(session: &Session, heard: &mut Heard, listening: bool, pass: u64, 
 
 /// The node screen readers announce: a polite live region with the last new output, beside the terminal.
 fn announce(ui: &egui::Ui, id: egui::Id, at: Pos2, heard: &Heard) {
-    if heard.count == 0 {
+    if heard.count <= heard.muted {
         return;
     }
     let id = id.with("announcement").with(heard.count);
@@ -1644,11 +1646,15 @@ mod announce_tests {
         let old = vec!["a".to_string()];
         let now = vec!["a".to_string(), String::new(), "$ echo NE^W".to_string(), "NEW".to_string()];
         assert_eq!(new_lines(&old, &now, p), lines("NEW|"));
-        // A blank line of output stays when the prompt shows below it.
-        let now = vec!["a".to_string(), "x".to_string(), String::new(), "$ echo".to_string(), "y".to_string()];
-        assert_eq!(new_lines(&old, &now, p), vec!["x".to_string(), String::new(), "y".to_string()]);
-        // With an empty prompt line, the first line with text is the typed one.
-        assert_eq!(new_lines(&old, &lines("a|ls|x|"), Some("")), lines("x|"));
+        // Only the first line with text can be the typed one: a later line starting like the prompt is output.
+        let now = vec!["a".to_string(), "$ ls".to_string(), "x".to_string(), String::new(), "$ y".to_string()];
+        assert_eq!(new_lines(&old, &now, p), vec!["x".to_string(), String::new(), "$ y".to_string()]);
+        // A slow command: the screen settled after Return with the cursor on an empty line, so all that follows is
+        // output, its first line too.
+        assert_eq!(new_lines(&lines("$ sleep 1; echo hi|"), &lines("$ sleep 1; echo hi|hi|"), Some("")), lines("hi|"));
+        assert_eq!(new_lines(&lines("a|"), &lines("a|64 bytes|"), None), lines("64 bytes|"));
+        // Output that starts with no prompt (a job's "Done" above the prompt) is read whole.
+        assert_eq!(new_lines(&lines("a|"), &lines("a|[1]+ Done|"), p), lines("[1]+ Done|"));
         // The first output of a new terminal is all read.
         assert_eq!(new_lines(&[], &lines("Last login|"), None), lines("Last login|"));
         // Output longer than the screen: everything on it is new.
