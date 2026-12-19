@@ -600,3 +600,26 @@ fn narrow_window_keeps_every_control_and_the_path() {
         narrow_picture(&mut harness, &format!("explorer-narrow-{}-actions-light", width as u32));
     }
 }
+
+/// Another test run's folders stay while it runs: Windows took every other process for gone, so a run starting beside
+/// this one swept its folders away and the explorer's file tests failed together (WF1).
+#[test]
+fn a_running_test_run_keeps_its_folders() {
+    let mut child = if cfg!(windows) {
+        std::process::Command::new("cmd").args(["/c", "ping -n 30 127.0.0.1 >nul"]).spawn()
+    } else {
+        std::process::Command::new("sleep").arg("30").spawn()
+    }
+    .unwrap();
+    let folder = std::env::temp_dir().join(format!("{}{}", common::PREFIX, child.id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    common::sweep();
+    let kept = folder.exists();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    common::sweep();
+    let swept = !folder.exists();
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(kept, "a running test run's folder was swept away");
+    assert!(swept, "a finished test run's folder was left behind");
+}
