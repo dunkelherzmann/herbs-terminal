@@ -12,8 +12,15 @@ VERSION="$(sh "$ROOT/scripts/version.sh")"
 export HT_VERSION="$VERSION"
 ARCH="$(uname -m)"
 OUT="$ROOT/dist/herbs-terminal-$VERSION-linux-$ARCH"
-(cd "$ROOT" && cargo build --release --locked -p herbs-terminal)
+# Panic messages keep the source paths: name the toolchain and this checkout without the home folder.
+(cd "$ROOT" && RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup --remap-path-prefix=$ROOT=/build" \
+  cargo build --release --locked -p herbs-terminal)
 mkdir -p "$ROOT/dist"
 install -m755 "$ROOT/target/release/herbs-terminal" "$OUT"
 strip "$OUT" 2>/dev/null || true
+if grep -q -a -F "$HOME/" "$OUT"; then
+  echo "portable.sh: $(basename "$OUT") still names $HOME; the paths are not remapped" >&2
+  rm -f "$OUT"
+  exit 1
+fi
 printf 'Built dist/%s\n' "$(basename "$OUT")"
