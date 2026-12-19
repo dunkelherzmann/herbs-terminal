@@ -113,8 +113,48 @@ class ExitCode(unittest.TestCase):
             raise ValueError("boom")
         self.assertEqual(self.run_main({"A1": [("errs", errs)]}), 1)
 
+    def test_not_part_of_this_system_exits_0(self):
+        # A feature this system doesn't have by design (n/a) is no fault; one left unchecked ('unverified') is.
+        def elsewhere(c):
+            raise suite.Outcome("n/a", "a macOS feature")
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)], "A2": [("elsewhere", elsewhere)]}), 0)
+
+    def test_unverified_exits_1(self):
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)], "A2": [("checked by hand", "needs a person")]}), 1)
+
     def test_a_run_that_tests_nothing_exits_1(self):
         self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)]}, only="Z9"), 1)
+
+
+class KnownBroken(unittest.TestCase):
+    """A fault listed in run.KNOWN_BROKEN for this system is reported with its owner and doesn't fail the run;
+    the same fault unlisted, or listed only for another system, still does."""
+
+    def fails(self, c):
+        raise suite.Outcome("broken", "not announced")
+
+    def run_main(self, tests, known):
+        from unittest import mock
+        with mock.patch.object(run, "KNOWN_BROKEN", known), mock.patch.object(run, "this_system", lambda: "linux"):
+            return ExitCode.run_main(self, tests)
+
+    def test_a_listed_fault_exits_0(self):
+        self.assertEqual(self.run_main({"A1": [("passes", lambda c: None)], "Y1": [("fails", self.fails)]},
+                                       {("Y1", "linux"): "AN1"}), 0)
+
+    def test_an_unlisted_fault_still_exits_1(self):
+        self.assertEqual(self.run_main({"Y1": [("fails", self.fails)], "S3": [("fails", self.fails)]},
+                                       {("Y1", "linux"): "AN1"}), 1)
+
+    def test_a_fault_listed_for_another_system_exits_1(self):
+        self.assertEqual(self.run_main({"S3": [("fails", self.fails)]}, {("S3", "windows"): "TS1"}), 1)
+
+    def test_owner_only_when_the_test_did_not_pass(self):
+        from unittest import mock
+        with mock.patch.object(run, "KNOWN_BROKEN", {("Y1", "linux"): "AN1"}):
+            self.assertEqual(run.owed_to("Y1", "broken", "linux"), "AN1")
+            self.assertIsNone(run.owed_to("Y1", "works", "linux"))
+            self.assertIsNone(run.owed_to("Y1", "broken", "windows"))
 
 
 if __name__ == "__main__":

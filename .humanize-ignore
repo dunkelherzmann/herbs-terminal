@@ -1,0 +1,2 @@
+# Written by parity/tests/report.py from test results, not by hand.
+parity/results/*.md

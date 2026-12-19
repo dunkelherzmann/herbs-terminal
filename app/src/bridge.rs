@@ -739,8 +739,8 @@ fn shown_explorer(w: &mut Window) -> Option<&mut crate::explorer::Explorer> {
 
 /// Writes a window's picture as a PNG, beside the target first and then renamed, so the runner never reads half a file.
 fn save_picture(image: &egui::ColorImage, path: &std::path::Path) {
-    let [w, h] = image.size;
-    let bytes: Vec<u8> = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+    let [w, h] = image.resolution();
+    let bytes: Vec<u8> = image.pixels().iter().flat_map(|c| c.to_array()).collect();
     if let Some(buffer) = image::RgbaImage::from_raw(w as u32, h as u32, bytes) {
         let partial = path.with_extension("part");
         if buffer.save_with_format(&partial, image::ImageFormat::Png).is_ok() {
@@ -991,6 +991,8 @@ fn state(app: &mut HerbsApp) -> Value {
                 "title": title,
                 "subtitle": subtitle,
                 "multiExec": w.multiexec,
+                // The inside's size in points as the window last drew (AT-SPI keeps the first size on Wayland).
+                "size": w.last_inner.map(|s| [s.x, s.y]),
                 "visible": true,
                 "onActiveSpace": true,
                 "excluded": all.iter().enumerate().filter(|(_, (_, p))| w.excluded.contains(p)).map(|(i, _)| i + 1).collect::<Vec<_>>(),

@@ -164,7 +164,7 @@ impl Prepared {
                                 // Italic: a quarter of the height over at the top, as the window draws it.
                                 let lean = if italic { (height - (v - uv.min[1]) as i64) / 4 } else { 0 };
                                 for u in uv.min[0]..uv.max[0] {
-                                    let texel = atlas.pixels[v as usize * atlas.width() + u as usize];
+                                    let texel = atlas.pixels()[v as usize * atlas.width() + u as usize];
                                     let source = if glyph.is_color { texel } else { color.gamma_multiply_u8(texel.a()) };
                                     blend(&mut image, x0 + lean + (u - uv.min[0]) as i64, y0 + (v - uv.min[1]) as i64, source);
                                 }
@@ -180,11 +180,11 @@ impl Prepared {
 
 /// Puts a premultiplied color over one pixel.
 fn blend(image: &mut ColorImage, x: i64, y: i64, source: Color32) {
-    let [width, height] = image.size;
+    let [width, height] = image.resolution();
     if x < 0 || y < 0 || x as usize >= width || y as usize >= height || source.a() == 0 {
         return;
     }
-    let pixel = &mut image.pixels[y as usize * width + x as usize];
+    let pixel = &mut image.pixels_mut()[y as usize * width + x as usize];
     let keep = 255 - source.a() as u32;
     let mix = |s: u8, d: u8| (s as u32 + (d as u32 * keep + 127) / 255).min(255) as u8;
     *pixel = Color32::from_rgba_premultiplied(mix(source.r(), pixel.r()), mix(source.g(), pixel.g()), mix(source.b(), pixel.b()), mix(source.a(), pixel.a()));

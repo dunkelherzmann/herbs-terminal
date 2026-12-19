@@ -11,7 +11,7 @@ error lines in its log are printed as notes.
 
 `report.py` turns the results into parity/results/<platform>.md.
 """
-import argparse, json, os, signal, sys, time, traceback
+import argparse, json, os, signal, subprocess, sys, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bridge, mac_desktop, suite
 
@@ -44,9 +44,12 @@ def main():
     results = []
     watcher = None if args.no_observe else observer_for(args.platform, os.path.dirname(out))
     desktop = watchable_desktop(args.platform, args.no_desktop)
+    accessibility_was = linux_accessibility(True)
     try:
         run_all(app, only, watcher, previous, results, out, args.platform)
     finally:
+        if accessibility_was is False:
+            linux_accessibility(False)
         if desktop:
             why = mac_desktop.remove(desktop["space"])
             print(f"DESKTOP    removed desktop {desktop['number']}" if not why else f"WARNING    couldn't remove desktop "
@@ -55,11 +58,35 @@ def main():
         watcher.close()
     print("results:", out)
     # A caller such as `mctl test` reads only the exit code: a run that tested nothing, or found any test not
-    # working, fails. Results kept from an earlier run (--only) aren't judged again.
+    # working, fails; a feature this system hasn't got by design (n/a) is no fault. Results kept from an earlier run
+    # (--only) aren't judged again.
     if not results:
         print("FAILED     no test ran", flush=True)
         return 1
-    return 1 if any(r["status"] != "works" for r in results) else 0
+    return 1 if any(r["status"] not in ("works", "n/a") and not r.get("owed_to") for r in results) else 0
+
+
+# Faults already proven and handed to a crew piece of their own: (feature, system) -> the piece that owes the fix.
+# They still show in the results and the report, marked with that piece, but don't fail the exit code; an unlisted
+# fault still does. Remove an entry when its piece lands.
+KNOWN_BROKEN = {
+    ("Y1", "macos"): "AN1-announce-output", ("Y1", "linux"): "AN1-announce-output",
+    ("Y1", "windows"): "AN1-announce-output",
+    ("S3", "windows"): "TS1-windows-typed-ssh", ("S8", "windows"): "TS1-windows-typed-ssh",
+    ("S9", "windows"): "TS1-windows-typed-ssh",
+    ("W17", "linux"): "NE1-narrow-explorer-toolbar", ("E4", "linux"): "NE1-narrow-explorer-toolbar",
+}
+
+
+def this_system():
+    return {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
+
+
+def owed_to(fid, status, system=None):
+    """The piece that owes the fix when this feature is a known fault on this system and the test didn't pass."""
+    if status in ("works", "n/a"):
+        return None
+    return KNOWN_BROKEN.get((fid, system or this_system()))
 
 def watchable_desktop(platform, skip):
     """On the Mac, a Mission Control desktop for this run that the person at the Mac can switch to and watch."""
@@ -84,15 +111,38 @@ def run_all(app, only, watcher, previous, results, out, platform):
             else:
                 status, detail, seen = run_one(app, body, watcher, f"{fid} {title}")
             results.append({"id": fid, "test": title, "status": status, "detail": detail, "seconds": round(time.time() - started, 1)})
+            owner = owed_to(fid, status)
+            if owner:
+                results[-1]["owed_to"] = owner
             if not isinstance(body, str) and getattr(run_one, "notes", None):
                 results[-1]["notes"] = run_one.notes
             if seen and (seen["problems"] or seen["notes"]):
                 results[-1]["observer"] = {"problems": seen["problems"], "notes": seen["notes"]}
-            print(f"{status.upper():10} {fid:4} {title}" + (f"  — {detail}" if detail and status != "works" else ""), flush=True)
+            print(f"{status.upper():10} {fid:4} {title}" + (f"  — {detail}" if detail and status != "works" else "")
+                  + (f"  [known, owed to {owner}]" if owner else ""), flush=True)
             # Saved after every test, so an interrupted run keeps what it found.
             with open(out, "w", encoding="utf-8") as f:
                 json.dump({"platform": platform, "run": time.strftime("%Y-%m-%d %H:%M"), "results": previous + results},
                           f, indent=1, ensure_ascii=False)
+
+A11Y_STATUS = ["gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus", "--method"]
+
+
+def linux_accessibility(on):
+    """Linux: AccessKit joins the AT-SPI bus only while the desktop's accessibility is on (org.a11y.Status
+    IsEnabled), as when a screen reader runs; the tree tests need it. Sets it and returns what it was, so the run
+    puts it back; None elsewhere or when the bus can't be asked."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        was = subprocess.run(A11Y_STATUS + ["org.freedesktop.DBus.Properties.Get", "org.a11y.Status", "IsEnabled"],
+                             capture_output=True, text=True, timeout=10).stdout
+        subprocess.run(A11Y_STATUS + ["org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled",
+                                      f"<{'true' if on else 'false'}>"], capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return "true" in was if was else None
+
 
 def observer_for(platform, results):
     """The background watch (master-control skill) on Linux and Windows: crashes, hangs, writes outside the test

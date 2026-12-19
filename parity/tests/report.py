@@ -105,6 +105,9 @@ def main():
         for fid in ids:
             s, detail = status[fid]
             cell = LABEL[s] + (f": {short(detail, 140)}" if s not in ("works",) and detail and s != "untested" else "")
+            owners = sorted({r["owed_to"] for r in by_id.get(fid, []) if r.get("owed_to")})
+            if owners:
+                cell += f" (known; owed to {', '.join(owners)})"
             out.append(f"| {fid} | {short(names[fid], 90)} | {cell} |")
         out.append("")
     os.makedirs(os.path.dirname(path), exist_ok=True)

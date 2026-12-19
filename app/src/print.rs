@@ -195,13 +195,13 @@ impl Pdf {
 
     fn page(&mut self, image: &ColorImage) -> std::io::Result<()> {
         use std::io::Write;
-        let [width, height] = image.size;
+        let [width, height] = image.resolution();
         // A page without colors takes a third of the room in grey.
-        let grey = image.pixels.iter().all(|p| p.r() == p.g() && p.g() == p.b());
+        let grey = image.pixels().iter().all(|p| p.r() == p.g() && p.g() == p.b());
         let bytes: Vec<u8> = if grey {
-            image.pixels.iter().map(|p| p.r()).collect()
+            image.pixels().iter().map(|p| p.r()).collect()
         } else {
-            image.pixels.iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect()
+            image.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect()
         };
         let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
         packer.write_all(&bytes)?;
@@ -591,10 +591,10 @@ mod system {
             return Err("The printer didn't accept the document.".into());
         }
         let result = job.pages(paper, dpi_x.min(300.0), |_, _, image| {
-            let [width, height] = image.size;
+            let [width, height] = image.resolution();
             let stride = (width * 3).div_ceil(4) * 4;
             let mut bits = vec![0u8; stride * height];
-            for (y, row) in image.pixels.chunks_exact(width).enumerate() {
+            for (y, row) in image.pixels().chunks_exact(width).enumerate() {
                 for (x, p) in row.iter().enumerate() {
                     bits[y * stride + x * 3..y * stride + x * 3 + 3].copy_from_slice(&[p.b(), p.g(), p.r()]);
                 }
@@ -669,8 +669,8 @@ mod tests {
     /// The dark pixels' bounds: left, top, right, bottom.
     fn ink(image: &ColorImage) -> [usize; 4] {
         let mut b = [usize::MAX, usize::MAX, 0, 0];
-        for (i, _) in image.pixels.iter().enumerate().filter(|(_, p)| p.r() < 128) {
-            let (x, y) = (i % image.size[0], i / image.size[0]);
+        for (i, _) in image.pixels().iter().enumerate().filter(|(_, p)| p.r() < 128) {
+            let (x, y) = (i % image.resolution()[0], i / image.resolution()[0]);
             b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
         }
         b
@@ -683,8 +683,8 @@ mod tests {
         let mut out = None;
         one.pages(LETTER, 288.0, |_, _, image| {
             // Without the footer.
-            let rows = image.size[1] / 2;
-            out = Some(ColorImage::new([image.size[0], rows], image.pixels[..image.size[0] * rows].to_vec()));
+            let rows = image.resolution()[1] / 2;
+            out = Some(ColorImage::new([image.resolution()[0], rows], image.pixels()[..image.resolution()[0] * rows].to_vec()));
             Ok(())
         })
         .unwrap();
@@ -696,7 +696,7 @@ mod tests {
         for (flags, leans) in [(Flags::empty(), false), (Flags::ITALIC, true), (Flags::BOLD_ITALIC, true)] {
             let (image, _) = printed(vec![(0, 'H', Color32::BLACK, Color32::WHITE, flags, false)]);
             let [_, top, _, bottom] = ink(&image);
-            let left = |y: usize| (0..image.size[0]).find(|x| image.pixels[y * image.size[0] + x].r() < 128).unwrap();
+            let left = |y: usize| (0..image.resolution()[0]).find(|x| image.pixels()[y * image.resolution()[0] + x].r() < 128).unwrap();
             let lean = left(top + 1) as i64 - left(bottom - 1) as i64;
             assert_eq!(lean >= 4, leans, "{flags:?} leans by {lean} pixels");
         }
@@ -722,7 +722,7 @@ mod tests {
         let mut seen = 0;
         let pages = job(200, 200)
             .pages(LETTER, 72.0, |page, total, image| {
-                assert_eq!(image.size, [612, 792]);
+                assert_eq!(image.resolution(), [612, 792]);
                 let [left, top, right, _] = ink(&image);
                 assert!(left >= 34 && right <= 612 - 34 && top >= 34, "page {page}: ink at {left}–{right} from {top}");
                 seen += 1;

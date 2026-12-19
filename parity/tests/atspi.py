@@ -1,6 +1,7 @@
 """Linux: the test copy's windows as AT-SPI shows them to screen readers, printed as JSON in the shape uia.ps1 gives
-on Windows: role, identifier, name, hover text (help), enabled, toggle state, selected state, and for the terminal
-its text.
+on Windows: role, identifier, name, hover text (help), enabled, toggle state, selected state, place (rect: x, y,
+width, height from the top left of its window, as the app's pointer and pictures count), and for the terminal its
+text.
 
   python3 atspi.py PID [--press IDENTIFIER] [--find TEXT]
 
@@ -19,7 +20,8 @@ from gi.repository import Atspi
 # AT-SPI's role names, as UI Automation's control types the tests compare against.
 ROLES = {"push button": "Button", "button": "Button", "toggle button": "Button", "page tab": "TabItem",
          "page tab list": "Tab", "check box": "CheckBox", "terminal": "Terminal", "label": "Text",
-         "text": "Edit", "entry": "Edit", "list item": "ListItem", "heading": "Text", "menu item": "MenuItem"}
+         "text": "Edit", "entry": "Edit", "list item": "ListItem", "heading": "Text", "menu item": "MenuItem",
+         "frame": "Window", "window": "Window", "dialog": "Window"}
 
 
 def descendants(pid):
@@ -91,6 +93,12 @@ def describe(node, depth):
         identifier = ""
     if identifier:
         item["identifier"] = identifier
+    try:
+        box = node.get_extents(Atspi.CoordType.WINDOW)
+        if box.width > 0 and box.height > 0:
+            item["rect"] = [box.x, box.y, box.width, box.height]
+    except Exception:
+        pass
     description = node.get_description()
     if description:
         item["help"] = description
@@ -115,9 +123,11 @@ def describe(node, depth):
 
 
 def walk(node, depth, out, limit=3000):
+    """The application node isn't listed: its windows are the top (depth 0), as uia.ps1 and mac_ax.py give them."""
     if node is None or len(out) >= limit:
         return
-    out.append((node, describe(node, depth)))
+    if depth >= 0:
+        out.append((node, describe(node, depth)))
     for i in range(node.get_child_count()):
         walk(node.get_child_at_index(i), depth + 1, out, limit)
 
@@ -130,9 +140,11 @@ def main():
         print(json.dumps({"error": f"no application of process {pid} on the accessibility bus"}))
         return
     nodes = []
-    walk(app, 0, nodes)
+    walk(app, -1, nodes)
     if press:
-        target = next((n for n, d in nodes if d.get("identifier") == press), None)
+        # An element without an identifier of its own is pressed by its name, as a screen reader user picks it.
+        target = next((n for n, d in nodes if d.get("identifier") == press), None) or \
+            next((n for n, d in nodes if d.get("name") == press and d.get("role") == "Button"), None)
         if target is None:
             print(json.dumps({"error": f"no element {press}"}))
             return
@@ -144,7 +156,7 @@ def main():
         import time
         time.sleep(1.0)
         nodes = []
-        walk(app, 0, nodes)
+        walk(app, -1, nodes)
     print(json.dumps([d for _, d in nodes], ensure_ascii=False))
 
 
