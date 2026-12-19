@@ -1,0 +1,54 @@
+//! The explorer's Sign in bar: where the explorer can't share the tab's login (Windows) and the user's key isn't let
+//! in, it asks for the password before showing the host's files.
+
+mod common;
+
+use common::{picture, shared_in, style, temp_dir};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use herbs_terminal::explorer::Explorer;
+use herbs_terminal::theme::Chrome;
+use herbs_terminal::window::Shared;
+
+struct State {
+    shared: Shared,
+    explorer: Explorer,
+    dark: bool,
+}
+
+fn harness(dark: bool) -> Harness<'static, State> {
+    let dir = temp_dir(if dark { "sign-in-dark" } else { "sign-in-light" });
+    // An empty home: the tab's login was typed and the explorer hasn't logged in yet. Nothing connects until Sign In.
+    let explorer = Explorer::new_remote(ht_core::ssh::Endpoint::new("192.0.2.10", 22, "herbs-test"), String::new(), String::new());
+    let state = State { shared: shared_in(&dir), explorer, dark };
+    let mut harness = Harness::builder()
+        .with_size([826.0, 487.0])
+        .with_pixels_per_point(2.0)
+        .with_step_dt(1.0 / 60.0)
+        .renderer(common::gpu())
+        .build_ui_state(
+            |ui, state: &mut State| {
+                let full = ui.ctx().content_rect();
+                let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(full));
+                ui.set_clip_rect(full);
+                style(ui.ctx(), state.dark);
+                let chrome = Chrome::of(state.dark);
+                let _ = state.explorer.ui(ui, &mut state.shared, &chrome);
+            },
+            state,
+        );
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_typed_login_asks_for_the_password_before_showing_files() {
+    for dark in [false, true] {
+        let mut harness = harness(dark);
+        harness.get_by_label("Sign In");
+        harness.get_by_label("Password");
+        let (heading, responses, fields) = harness.state().explorer.bridge_dialog().expect("the Sign in bar is a question");
+        assert_eq!((heading.as_str(), responses, fields), ("Sign in to herbs-test@192.0.2.10", vec!["Sign In".to_string()], 1));
+        picture(&mut harness, &format!("sign-in-{}-{}.png", std::env::consts::OS, if dark { "dark" } else { "light" }));
+    }
+}
