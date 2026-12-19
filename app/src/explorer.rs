@@ -2457,8 +2457,8 @@ impl Explorer {
             let button = 76.0;
             // egui draws a text edit's hint in the theme's weak text colour, whatever colour the hint is given; in
             // light mode that grey is under 4.5:1 on the field. While it checks, the field is disabled: it takes a
-            // disabled button's grey, as Sign In does, or the window's colour where the field is that grey already
-            // (GNOME's light entries), and is drawn at the theme's disabled opacity, so its hint starts further out to
+            // disabled button's grey, as Sign In does, or the window's colour, whichever differs more from the field at
+            // rest (GNOME's, light and dark, take the window's colour), and is drawn at the theme's disabled opacity, so its hint starts further out to
             // end up the resting hint's grey, at least 4.5:1 on that fill.
             let dark = ui.visuals().dark_mode;
             if prompt.checking {
@@ -2482,7 +2482,13 @@ impl Explorer {
             let enabled = !prompt.checking;
             field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, enabled, "Password"));
             let hint = format!("Your password on {label}. It's kept in memory only while the tab is connected.");
-            let field = field.on_hover_text(hint.clone()).on_disabled_hover_text(hint);
+            // Under the field, from its left edge and no wider than the bar: egui's own hover text is 500 points wide
+            // and, with no room to its right, opened leftwards over the sidebar.
+            for tip in [egui::Tooltip::for_enabled(&field), egui::Tooltip::for_disabled(&field)] {
+                let mut tip = tip.width(width - ui.style().spacing.menu_margin.sum().x);
+                tip.popup = tip.popup.align(egui::RectAlign::BOTTOM_START).align_alternatives(&[egui::RectAlign::TOP_START]);
+                tip.show(|ui| ui.label(hint.as_str()));
+            }
             if prompt.focus {
                 field.request_focus();
                 prompt.focus = false;

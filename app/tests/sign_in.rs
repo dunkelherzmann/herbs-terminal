@@ -81,6 +81,10 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         let status = harness.state_mut().explorer.bridge_state()["status"].clone();
         assert!(status.as_str().is_none_or(|s| !s.contains("SFTP")), "no listing was tried: {status}");
         let mode = if dark { "dark" } else { "light" };
+        // The pointer rests off the controls (the Home click left it on Home).
+        let heading = "Sign in to herbs-test@192.0.2.10";
+        harness.get_by_label(heading).hover();
+        harness.run_steps(60);
         shot(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
         for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
             harness.get_by_label(control).hover();
@@ -88,8 +92,18 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
             // The row keeps its height whichever control the pointer is on.
             let (b, f) = (harness.get_by_label("Sign In").rect(), harness.get_by_label("Password").rect());
             assert_eq!((b.top(), b.bottom(), f.top(), f.bottom()), (button.top(), button.bottom(), field.top(), field.bottom()), "the row stays put on hover over {control}");
+            if control == "Password" {
+                // The hover text opens under the field, from its left edge, no wider than the bar (field and Sign In).
+                let tip = harness.get_by_label_contains("kept in memory only").rect();
+                let margin = harness.ctx.global_style().spacing.menu_margin;
+                let (left, right) = (tip.left() - margin.left as f32, tip.right() + margin.right as f32);
+                assert!(tip.top() >= f.bottom(), "the hover text at {tip:?} isn't under the field at {f:?}");
+                assert!((left - f.left()).abs() <= 1.0 && right <= b.right() + 1.0, "the hover text's frame spans {left}..{right}, the bar {}..{}", f.left(), b.right());
+            }
             shot(&mut harness, &format!("sign-in-{}-{mode}-{name}.png", std::env::consts::OS));
         }
+        harness.get_by_label(heading).hover();
+        harness.run_steps(60);
         // A password the host doesn't take (nothing answers at this test address): checking, then the error.
         assert!(harness.state_mut().explorer.bridge_answer("Sign In", &["not-the-password".into()]));
         harness.run_steps(20);
@@ -100,11 +114,26 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         harness.state_mut().explorer.wait_idle();
         harness.run();
         // The pointer leaves Sign In, as a person's would once they look at the message.
-        harness.get_by_label("Sign in to herbs-test@192.0.2.10").hover();
+        harness.get_by_label(heading).hover();
         harness.run_steps(60);
         harness.get_by_label("That password wasn't accepted. Try again.");
         let f = harness.get_by_label("Password").rect();
         assert_eq!(f.height(), field.height(), "the field keeps its height");
         shot(&mut harness, &format!("sign-in-{}-{mode}-error.png", std::env::consts::OS));
+        // A long typed password, resting and while it checks: its dots stay inside the field.
+        let long = "a-long-password-that-runs-past-the-field-0123456789";
+        harness.get_by_label("Password").click();
+        harness.run();
+        harness.get_by_label("Password").type_text(long);
+        harness.get_by_label(heading).hover();
+        harness.run_steps(60);
+        assert_eq!(harness.get_by_label("Password").rect(), f, "a long password keeps the field's size");
+        shot(&mut harness, &format!("sign-in-{}-{mode}-long.png", std::env::consts::OS));
+        assert!(harness.state_mut().explorer.bridge_answer("Sign In", &[long.into()]));
+        harness.run_steps(20);
+        assert_eq!(harness.get_by_label("Password").rect().size(), f.size(), "a long password keeps the field's size while it checks");
+        shot(&mut harness, &format!("sign-in-{}-{mode}-long-checking.png", std::env::consts::OS));
+        harness.state_mut().explorer.wait_idle();
+        harness.run();
     }
 }

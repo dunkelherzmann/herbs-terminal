@@ -204,7 +204,7 @@ pub fn apply(ctx: &egui::Context, chrome: &Chrome) {
     visuals.window_stroke = egui::Stroke::new(1.0, if chrome.dark { Color32::from_white_alpha(14) } else { Color32::from_black_alpha(26) });
     ctx.set_visuals(visuals);
     // Replace, not add: the first style registered wins, so after a switch to light the dark edges would stay.
-    ctx.replace_widget_theme(Fields { edge: chrome.field_edge, focus: chrome.accent });
+    ctx.replace_widget_theme(Fields { edge: chrome.field_edge, focus: chrome.accent, field: chrome.field });
     ctx.global_style_mut(|style| {
         style.interaction.tooltip_delay = 0.5;
         style.interaction.show_tooltips_only_when_still = false;
@@ -223,10 +223,12 @@ pub const DISABLED_ALPHA: f32 = 0.8;
 /// Text fields as the Mac draws them: darker than the window, with a hairline edge that turns the accent colour
 /// while the field has the keyboard. The frame keeps its size and the text its place in every state: egui takes a
 /// hovered or focused field's own stroke width out of its inside, which, with this edge's width in every state, moved
-/// the text a point up and left.
+/// the text a point up and left. An edge in the field's own colour (GNOME's entries have none to see) follows the fill,
+/// so a disabled field drawn in another fill only fades, as libadwaita's do, rather than gain an outline.
 struct Fields {
     edge: Color32,
     focus: Color32,
+    field: Color32,
 }
 
 impl egui::theme::StyleProvider<egui::widget_style::TextEditStyle> for Fields {
@@ -235,7 +237,8 @@ impl egui::theme::StyleProvider<egui::widget_style::TextEditStyle> for Fields {
         if style.atom_layout.frame.fill != Color32::TRANSPARENT {
             let focused = args.state == egui::widget_style::WidgetState::Active;
             let frame = &mut style.atom_layout.frame;
-            frame.stroke = egui::Stroke::new(1.0, if focused { self.focus } else { self.edge });
+            let edge = if self.edge == self.field { frame.fill } else { self.edge };
+            frame.stroke = egui::Stroke::new(1.0, if focused { self.focus } else { edge });
             frame.outer_margin = egui::Margin::ZERO;
             frame.inner_margin = args.style.spacing.button_padding.into();
         }
@@ -257,7 +260,7 @@ mod tests {
             for state in [WidgetState::Inactive, WidgetState::Hovered, WidgetState::Active] {
                 let classes = egui::class::Classes::default();
                 let args = StyleArgs { classes: &classes, state, stack: ui.stack(), style: ui.style(), ctx: ui.ctx() };
-                let mut fields = Fields { edge: Color32::GRAY, focus: Color32::BLUE };
+                let mut fields = Fields { edge: Color32::GRAY, focus: Color32::BLUE, field: Color32::WHITE };
                 let style: TextEditStyle = egui::theme::StyleProvider::style(&mut fields, &args);
                 let frame = style.atom_layout.frame;
                 margins.push((state, frame.total_margin(), frame.outer_margin));
@@ -269,5 +272,28 @@ mod tests {
             assert_eq!(*total, rest, "the text moves when the field is {state:?}");
             assert_eq!(*outer, egui::Margin::ZERO, "the frame grows when the field is {state:?}");
         }
+    }
+
+    /// GNOME's entries have no edge to see: drawn in another fill (the Sign in bar's disabled field), the edge takes
+    /// that fill, so the field only fades rather than gain an outline. A visible edge (the Mac's) stays (EF2).
+    #[test]
+    fn an_edge_in_the_fields_colour_follows_its_fill() {
+        let ctx = egui::Context::default();
+        let mut strokes = Vec::new();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let grey = Color32::from_gray(0xd8);
+            ui.visuals_mut().text_edit_bg_color = Some(grey);
+            let classes = egui::class::Classes::default();
+            let args = StyleArgs { classes: &classes, state: WidgetState::Inactive, stack: ui.stack(), style: ui.style(), ctx: ui.ctx() };
+            let field = Color32::from_rgb(0xeb, 0xeb, 0xec);
+            for edge in [field, Color32::from_gray(0xcf)] {
+                let mut fields = Fields { edge, focus: Color32::BLUE, field };
+                let style: TextEditStyle = egui::theme::StyleProvider::style(&mut fields, &args);
+                strokes.push((style.atom_layout.frame.stroke.color, style.atom_layout.frame.fill));
+            }
+        });
+        output.textures_delta.clear();
+        assert_eq!(strokes[0].0, strokes[0].1, "GNOME's edge doesn't follow the disabled fill");
+        assert_eq!(strokes[1].0, Color32::from_gray(0xcf), "the Mac's edge changed");
     }
 }
