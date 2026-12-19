@@ -3150,7 +3150,9 @@ fn inset_hover_ui(response: egui::Response, add_contents: impl FnOnce(&mut egui:
     let gap = 4.0;
     let below = anchor.bottom() + gap + size.y <= room.bottom();
     let above = anchor.top() - gap - size.y >= room.top();
-    let align = if below || !above { egui::RectAlign::BOTTOM_START } else { egui::RectAlign::TOP_START };
+    // Neither keeps the inset (a tall text in a short window): the side with more room.
+    let more_below = room.bottom() - anchor.bottom() >= anchor.top() - room.top();
+    let align = if below || (!above && more_below) { egui::RectAlign::BOTTOM_START } else { egui::RectAlign::TOP_START };
     let mut tip = egui::Tooltip::for_enabled(&response);
     tip.popup = tip.popup.anchor(anchor.translate(vec2(left - anchor.left(), 0.0))).align(align).align_alternatives(&[]);
     tip.show(add_contents);
