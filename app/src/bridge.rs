@@ -1048,6 +1048,7 @@ fn state(app: &mut HerbsApp) -> Value {
                             "selectionLine": selection_line,
                             "readOnly": p.session.read_only,
                             "pid": p.session.shell_pid(),
+                            "announcement": p.ui.heard.announcement,
                             "marks": marks,
                             "topRow": top_row,
                             // The link under the pointer: its target, whether it's underlined and opens, and its

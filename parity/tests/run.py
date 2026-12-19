@@ -70,8 +70,6 @@ def main():
 # They still show in the results and the report, marked with that piece, but don't fail the exit code; an unlisted
 # fault still does. Remove an entry when its piece lands.
 KNOWN_BROKEN = {
-    ("Y1", "macos"): "AN1-announce-output", ("Y1", "linux"): "AN1-announce-output",
-    ("Y1", "windows"): "AN1-announce-output",
     ("S3", "windows"): "TS1-windows-typed-ssh", ("S8", "windows"): "TS1-windows-typed-ssh",
     ("S9", "windows"): "TS1-windows-typed-ssh",
 }
