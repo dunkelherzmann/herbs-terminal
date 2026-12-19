@@ -66,8 +66,11 @@ for machine in $MACHINES; do
     linux)
         # The build folder stays between checks, so only what changed is built again.
         REMOTE=". \$HOME/.cargo/env 2>/dev/null; D=\$HOME/.cache/$DIR; mkdir -p \$D && cd \$D && find . -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} + && tar -xf /tmp/$DIR.tar && rm -f /tmp/$DIR.tar && $STEPS"
+        # On linux-vm the tests run one at a time: there several window tests at once crashed a test binary (SIGSEGV,
+        # Mesa's software Vulkan on arm64) in 4 of 8 runs of tests/macros.rs, one at a time in none (2026-12-19).
         # shellcheck disable=SC2016 # expanded by the inner sh
-        set -- sh -c 'echo "check.sh: Linux check on $1"; mc-exec "$1" --put "$2" "/tmp/$3.tar" && mc-exec "$1" --timeout 3500 "$4"' \
+        set -- sh -c 'echo "check.sh: Linux check on $1"; R="$4"; [ "$1" = linux-vm ] && R="export RUST_TEST_THREADS=1; $R"
+            mc-exec "$1" --put "$2" "/tmp/$3.tar" && mc-exec "$1" --timeout 3500 "$R"' \
             sh "$LINUX_HOST" "$TAR" "$DIR" "$REMOTE"
         (if [ -f "$SLOT" ]; then python3 "$SLOT" run "$LINUX_SLOT" --who "check.sh $COMMIT" -- "$@"; else "$@"; fi
          echo $? >"$LOGS/linux.status") >"$LOGS/linux.log" 2>&1 &

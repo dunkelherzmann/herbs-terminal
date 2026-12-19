@@ -31,9 +31,10 @@ if a[0] == "owe":
     sys.exit(0)
 sys.exit(2)
 `;
-// The stand-in mc-exec: logs the machine, reports passing tests, fails on $FAIL_HOST.
+// The stand-in mc-exec: logs the machine (and whether its tests run one at a time), reports passing tests, fails on
+// $FAIL_HOST.
 const mcExec = `#!/bin/sh
-echo "mc-exec $1" >>"$LOG"
+case "$*" in *RUST_TEST_THREADS=1*) echo "mc-exec $1 one test at a time" >>"$LOG" ;; *) echo "mc-exec $1" >>"$LOG" ;; esac
 [ "$1" = "$FAIL_HOST" ] && { echo "error: failed"; exit 1; }
 echo "test result: ok. 3 passed; 0 failed"
 echo "test stub ... ok"
@@ -79,13 +80,13 @@ test("The Linux worker down: the Linux check runs on linux-vm, and nothing is ow
     const r = check(["linux"], { down: "linux" });
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /^linux: passed/m);
-    assert.deepEqual(r.calls, ["mc-exec linux-vm", "slot linux|linux-vm"]);
+    assert.deepEqual(r.calls, ["mc-exec linux-vm", "mc-exec linux-vm one test at a time", "slot linux|linux-vm"]);
 });
 
 test("HT_LINUX_HOST pins the Linux check to that machine and its own slot", () => {
     const vm = check(["linux"], { linuxHost: "linux-vm" });
     assert.equal(vm.status, 0, vm.out);
-    assert.deepEqual(vm.calls, ["mc-exec linux-vm", "slot linux-vm"]);
+    assert.deepEqual(vm.calls, ["mc-exec linux-vm", "mc-exec linux-vm one test at a time", "slot linux-vm"]);
     const other = check(["linux"], { linuxHost: "zbook" });
     assert.equal(other.status, 0, other.out);
     assert.deepEqual(other.calls, ["mc-exec zbook", "slot linux"]);
