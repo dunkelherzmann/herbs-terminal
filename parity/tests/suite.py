@@ -4055,17 +4055,21 @@ def _(c):
     def matches(size):
         frame = frame_size(c.uia())
         return frame is not None and abs(frame[0] - size[0]) < 1.5 and abs(frame[1] - size[1]) < 1.5, frame
+    def settled(size):
+        # AccessKit gets a new size on the window's next frame: give it a few.
+        deadline = time.time() + 5
+        ok, frame = matches(size)
+        while not ok and time.time() < deadline:
+            time.sleep(0.5)
+            ok, frame = matches(size)
+        return ok, frame
     size = c.window()["size"]
-    ok, frame = matches(size)
+    ok, frame = settled(size)
     c.expect(ok, f"the window draws at {size} but AT-SPI reports its frame as {frame}")
     c.bridge.call("resize-grid", columns=90, rows=26)
     s = c.until(lambda s: c.window(s).get("size") and abs(c.window(s)["size"][0] - size[0]) > 10, "the window didn't take the 90 × 26 size")
     resized = c.window(s)["size"]
-    deadline = time.time() + 5
-    ok, frame = matches(resized)
-    while not ok and time.time() < deadline:
-        time.sleep(0.5)
-        ok, frame = matches(resized)
+    ok, frame = settled(resized)
     c.expect(ok, f"after the resize the window draws at {resized} but AT-SPI still reports its frame as {frame}")
 @test("Z1", "Settings and profiles that can't be read are set aside, not overwritten")
 def _(c):
