@@ -2266,13 +2266,14 @@ impl Explorer {
             painter.line_segment([c + vec2(1.75, 0.0), c + vec2(-1.75, 5.75)], stroke);
             *x += CHEVRON;
         };
-        // Where a name's text goes in its button: its capital letters' height centred, so every name sits on one
-        // baseline, centred on its letters rather than on the font's line (whose room below the baseline differs by
-        // system font). Returns the text's place and where a capital's ink sits there.
-        let place = |segment: Rect, font: FontId| {
-            let cap = ink(&painter.layout_no_wrap("H".into(), font, chrome.text));
+        // Where a name's text goes in its button: the regular font's capital height centred, so every name, the bold
+        // current folder too, sits on one baseline, centred on its letters rather than on the font's line (whose room
+        // below the baseline differs by system font). Returns the text's place and where a capital's ink sits there.
+        let cap = ink(&painter.layout_no_wrap("H".into(), FontId::proportional(13.0), chrome.text));
+        let place = |segment: Rect, galley: &egui::Galley| {
+            let centre = if cap.is_finite() { cap.center().y } else { galley.size().y / 2.0 };
             let ppp = ui.ctx().pixels_per_point();
-            let y = ((segment.center().y - cap.center().y) * ppp).round() / ppp;
+            let y = ((segment.center().y - centre) * ppp).round() / ppp;
             let pos = pos2(segment.left() + 4.0, y);
             (pos, cap.translate(pos.to_vec2()))
         };
@@ -2295,7 +2296,7 @@ impl Explorer {
                 let response = ui.interact(segment, self.id.with("crumbs-folded"), Sense::click());
                 let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
                 painter.rect_filled(segment, 4.0, fill);
-                painter.galley(place(segment, FontId::proportional(13.0)).0, galley, chrome.text);
+                painter.galley(place(segment, &galley).0, galley, chrome.text);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
                 let list = segments[..folded].iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\n");
                 let response = response.on_hover_text(format!("{list}\n\nClick to open one of these folders."));
@@ -2310,7 +2311,7 @@ impl Explorer {
                 continue;
             };
             let (name, path) = &segments[index];
-            let (text_pos, cap) = place(segment, font_of(path));
+            let (text_pos, cap) = place(segment, &galley);
             drawn.push((name.clone(), path.clone(), segment, galley.text().to_string(), ink(&galley).translate(text_pos.to_vec2()), cap));
             let response = ui.interact(segment, self.id.with(("crumb", index)), Sense::click());
             let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };

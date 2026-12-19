@@ -399,8 +399,8 @@ fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
 }
 
 /// Each folder name sits on its letters in its button: a capital's height is centred (to the half pixel), every name
-/// shares one baseline, and a name with nothing below the baseline has as much room above its letters as below, give
-/// or take an ascender's overshoot of the capitals (0.75 point).
+/// shares one baseline, and a name with a tall letter and nothing below the baseline has as much room above its
+/// letters as below, give or take an ascender's overshoot of the capitals (0.75 point).
 fn centred_on_letters(crumbs: &serde_json::Value, picture: &str) {
     let rect = |c: &serde_json::Value, key: &str| -> Vec<f32> { c[key].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect() };
     let mut baselines = Vec::new();
@@ -410,7 +410,10 @@ fn centred_on_letters(crumbs: &serde_json::Value, picture: &str) {
         let (above, below) = (cap[1] - button[1], button[1] + button[3] - cap[1] - cap[3]);
         assert!((above - below).abs() <= 0.5, "{shown:?}'s capitals sit {above} below its button's top and {below} above its bottom in {picture}");
         baselines.push(cap[1] + cap[3]);
-        if !shown.contains(['g', 'j', 'p', 'q', 'y', ',', ';', '_']) {
+        // A name of short letters ("src") or a bare "…" has no ink up at the capitals' height, so only the shared
+        // baseline holds for it.
+        let tall = shown.chars().any(|c| c.is_uppercase() || c.is_ascii_digit() || "bdfhkl".contains(c));
+        if tall && !shown.contains(['g', 'j', 'p', 'q', 'y', ',', ';', '_']) {
             let (above, below) = (ink[1] - button[1], button[1] + button[3] - ink[1] - ink[3]);
             assert!((above - below).abs() <= 0.75, "{shown:?}'s letters sit {above} below its button's top and {below} above its bottom in {picture}");
         }
