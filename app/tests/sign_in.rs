@@ -81,10 +81,12 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         let status = harness.state_mut().explorer.bridge_state()["status"].clone();
         assert!(status.as_str().is_none_or(|s| !s.contains("SFTP")), "no listing was tried: {status}");
         let mode = if dark { "dark" } else { "light" };
-        // The pointer rests off the controls (the Home click left it on Home).
-        let heading = "Sign in to herbs-test@192.0.2.10";
-        harness.get_by_label(heading).hover();
-        harness.run_steps(60);
+        // The pointer rests on empty space in the file area, off every control and text (the Home click left it on Home).
+        let rest = |harness: &mut Harness<'static, State>| {
+            harness.event(egui::Event::PointerMoved(egui::pos2(760.0, 460.0)));
+            harness.run_steps(60);
+        };
+        rest(&mut harness);
         shot(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
         for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
             harness.get_by_label(control).hover();
@@ -92,6 +94,13 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
             // The row keeps its height whichever control the pointer is on.
             let (b, f) = (harness.get_by_label("Sign In").rect(), harness.get_by_label("Password").rect());
             assert_eq!((b.top(), b.bottom(), f.top(), f.bottom()), (button.top(), button.bottom(), field.top(), field.bottom()), "the row stays put on hover over {control}");
+            if control == "Sign In" {
+                // Under the bar, ending at Sign In's right edge, no wider than the bar.
+                let tip = harness.get_by_label_contains("Log the explorer in").rect();
+                let margin = harness.ctx.global_style().spacing.menu_margin;
+                let (left, right) = (tip.left() - margin.left as f32, tip.right() + margin.right as f32);
+                assert!(tip.top() >= b.bottom() && left >= f.left() - 1.0 && right <= b.right() + 1.0, "Sign In's hover text frame spans {left}..{right} at {tip:?}, the bar {}..{}", f.left(), b.right());
+            }
             if control == "Password" {
                 // The hover text opens under the field, from its left edge, no wider than the bar (field and Sign In).
                 let tip = harness.get_by_label_contains("kept in memory only").rect();
@@ -102,8 +111,7 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
             }
             shot(&mut harness, &format!("sign-in-{}-{mode}-{name}.png", std::env::consts::OS));
         }
-        harness.get_by_label(heading).hover();
-        harness.run_steps(60);
+        rest(&mut harness);
         // A password the host doesn't take (nothing answers at this test address): checking, then the error.
         assert!(harness.state_mut().explorer.bridge_answer("Sign In", &["not-the-password".into()]));
         harness.run_steps(20);
@@ -114,8 +122,7 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         harness.state_mut().explorer.wait_idle();
         harness.run();
         // The pointer leaves Sign In, as a person's would once they look at the message.
-        harness.get_by_label(heading).hover();
-        harness.run_steps(60);
+        rest(&mut harness);
         harness.get_by_label("That password wasn't accepted. Try again.");
         let f = harness.get_by_label("Password").rect();
         assert_eq!(f.height(), field.height(), "the field keeps its height");
@@ -125,14 +132,14 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         harness.get_by_label("Password").click();
         harness.run();
         harness.get_by_label("Password").type_text(long);
-        harness.get_by_label(heading).hover();
-        harness.run_steps(60);
+        rest(&mut harness);
         assert_eq!(harness.get_by_label("Password").rect(), f, "a long password keeps the field's size");
         shot(&mut harness, &format!("sign-in-{}-{mode}-long.png", std::env::consts::OS));
+        // Sign In takes the password out of the field (it is kept nowhere but in the login), so while it checks the
+        // field is empty, as the checking picture shows.
         assert!(harness.state_mut().explorer.bridge_answer("Sign In", &[long.into()]));
         harness.run_steps(20);
         assert_eq!(harness.get_by_label("Password").rect().size(), f.size(), "a long password keeps the field's size while it checks");
-        shot(&mut harness, &format!("sign-in-{}-{mode}-long-checking.png", std::env::consts::OS));
         harness.state_mut().explorer.wait_idle();
         harness.run();
     }

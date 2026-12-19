@@ -2497,7 +2497,13 @@ impl Explorer {
                 submit = true;
             }
             let sign_in = ui.add_enabled_ui(!prompt.checking, |ui| ui.add_sized(vec2(button, row), egui::Button::new("Sign In"))).inner;
-            if sign_in.on_hover_text("Log the explorer in with this password.").clicked() {
+            // Under the bar like the field's, ending at Sign In's right edge.
+            for tip in [egui::Tooltip::for_enabled(&sign_in), egui::Tooltip::for_disabled(&sign_in)] {
+                let mut tip = tip.width(width - ui.style().spacing.menu_margin.sum().x);
+                tip.popup = tip.popup.align(egui::RectAlign::BOTTOM_END).align_alternatives(&[egui::RectAlign::TOP_END]);
+                tip.show(|ui| ui.label("Log the explorer in with this password."));
+            }
+            if sign_in.clicked() {
                 submit = true;
             }
         });
