@@ -400,4 +400,10 @@ fn narrow_window_keeps_every_control_and_the_path() {
         harness.run();
         assert!(harness.state().explorer.show_hidden(), "Show Hidden Files from File Actions didn't show them");
     }
+    let dir = temp_dir("narrow-light");
+    let deep = dir.join("Projects").join("terminal").join("sub");
+    std::fs::create_dir_all(&deep).unwrap();
+    let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), false, [605.0, 423.0]);
+    harness.run();
+    picture(&mut harness, "explorer-narrow-605-light.png");
 }
