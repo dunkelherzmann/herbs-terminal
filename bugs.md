@@ -231,3 +231,7 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Mac
   - [ ] Linux
   - [ ] Windows
+- [ ] 2026-12-19 (all systems, *found in review*: the Designer, EF1's Sign in bar pictures): **The Sign in bar's last rough edges.** On Linux the disabled Password field gained an outline it lacks at rest; it now only fades, as GNOME's disabled entries do. The Password hover text opened leftwards over the side pane, far wider than the field, on the Mac and Linux; it now opens under the field and is no wider than the bar. The bar's pictures no longer have the pointer resting on a control, and there are new ones with a long typed password, resting and while it checks. The design notes now give the disabled field's fill rule as the code applies it. <!-- humanize: ok -->
+  - [ ] Mac
+  - [ ] Linux
+  - [ ] Windows
