@@ -24,6 +24,16 @@ $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 $exe = Join-Path $dist 'HerbsTerminal.exe'
 Copy-Item (Join-Path $root 'target\release\herbs-terminal.exe') $exe -Force
+# A public build must not carry this PC's home folder, which holds a user name (panic messages keep source paths).
+# Look for it without the drive letter, in either slash and any case, as Latin-1 so each byte is one character.
+$homeTail = $env:USERPROFILE.Substring(2).TrimEnd('\')
+$text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($exe))
+foreach ($needle in @("$homeTail\", ($homeTail -replace '\\', '/') + '/')) {
+    if ($text.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        Remove-Item $exe
+        throw "HerbsTerminal.exe still names $env:USERPROFILE; the paths are not remapped"
+    }
+}
 
 $iscc = @(
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
