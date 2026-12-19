@@ -51,9 +51,14 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         assert_eq!((heading.as_str(), responses, fields), ("Sign in to herbs-test@192.0.2.10", vec!["Sign In".to_string()], 1));
         let mode = if dark { "dark" } else { "light" };
         picture(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
+        for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
+            harness.get_by_label(control).hover();
+            harness.run_steps(60);
+            picture(&mut harness, &format!("sign-in-{}-{mode}-{name}.png", std::env::consts::OS));
+        }
         // A password the host doesn't take (nothing answers at this test address): checking, then the error.
         assert!(harness.state_mut().explorer.bridge_answer("Sign In", &["not-the-password".into()]));
-        harness.run_steps(2);
+        harness.run_steps(20);
         assert_eq!(harness.state().explorer.bridge_dialog(), None, "no question while it checks");
         picture(&mut harness, &format!("sign-in-{}-{mode}-checking.png", std::env::consts::OS));
         harness.state_mut().explorer.wait_idle();

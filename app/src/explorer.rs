@@ -2427,7 +2427,7 @@ impl Explorer {
         let Some(prompt) = &mut self.sign_in else { return };
         let mut submit = false;
         panel.label(egui::RichText::new(format!("Sign in to {label}")).strong().size(15.0));
-        panel.label(egui::RichText::new("Windows' ssh can't share the terminal's login, so the explorer logs in on its own.").color(chrome.secondary).size(12.0));
+        panel.label(egui::RichText::new("Windows' ssh can't share the terminal's login, so the explorer logs in on its own.").color(chrome.text).size(12.0));
         panel.horizontal(|ui| {
             let button = 76.0;
             let field = ui.add(
@@ -2451,13 +2451,12 @@ impl Explorer {
                 submit = true;
             }
         });
+        // Body text colour: the secondary grey and the danger red are too faint for 12 pt text in one of the modes.
         if prompt.checking {
-            panel.horizontal(|ui| {
-                ui.add(egui::Spinner::new().size(12.0));
-                ui.label(egui::RichText::new("Signing in…").color(chrome.secondary).size(12.0));
-            });
+            panel.add(egui::Spinner::new().size(16.0).color(chrome.text));
+            panel.label(egui::RichText::new("Signing in…").color(chrome.text).size(12.0));
         } else if let Some(error) = &prompt.error {
-            panel.label(egui::RichText::new(error.as_str()).color(chrome.danger).size(12.0));
+            panel.label(egui::RichText::new(error.as_str()).color(chrome.text).strong().size(12.0));
         }
         if submit {
             self.submit_sign_in();
