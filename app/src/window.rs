@@ -3643,7 +3643,8 @@ fn track_connection(tab: &mut Tab, wake: Arc<dyn Fn() + Send + Sync>) {
     let gone = !running_ssh && (tracker.seen_ssh || tracker.started.elapsed() > Duration::from_secs(20));
     if ended || gone {
         if let Connection::Connecting { target } = &tab.connection
-            && !tracker.connected {
+            && !tracker.connected
+            && !tracker.typed {
                 tab.connection = Connection::Failed { target: target.clone(), reason: "The login didn't complete.".into() };
             }
         ht_core::ssh::forget_session_password(&tracker.endpoint);

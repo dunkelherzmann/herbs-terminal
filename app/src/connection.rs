@@ -20,6 +20,8 @@ pub struct Tracker {
     /// The tab's first shell has been seen running ssh (the launcher has handed over to it).
     pub seen_ssh: bool,
     pub connected: bool,
+    /// The user typed this ssh: when it ends without a login (a remote command, `-N`), the tab just goes back.
+    pub typed: bool,
     rx: Receiver<Status>,
     stop: Arc<AtomicBool>,
 }
@@ -61,8 +63,8 @@ impl Tracker {
                                 let _ = tx.send(Status::Connected { home });
                                 wake();
                             }
-                            // The console can't be read: a key or agent login is still found, every few seconds.
-                            None if tries % 3 == 0 && let Some(home) = remote_home(&watched) => {
+                            // The console can't be read: a key or agent login is still found, a few times.
+                            None if tries % 3 == 0 && tries <= 9 && let Some(home) = remote_home(&watched) => {
                                 up = true;
                                 let _ = tx.send(Status::Connected { home });
                                 wake();
@@ -102,7 +104,7 @@ impl Tracker {
                 }
             })
             .expect("start the ssh watcher");
-        Tracker { endpoint, started: Instant::now(), seen_ssh: false, connected: false, rx, stop }
+        Tracker { endpoint, started: Instant::now(), seen_ssh: false, connected: false, typed: typed.is_some(), rx, stop }
     }
 
     pub fn poll(&mut self) -> Option<Status> {

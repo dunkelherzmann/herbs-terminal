@@ -627,6 +627,10 @@ impl Explorer {
     }
 
     fn load(&mut self) {
+        // Nothing can be listed before the sign-in; it loads the home folder once the password is taken.
+        if self.sign_in.is_some() {
+            return;
+        }
         self.generation += 1;
         self.loading = true;
         let (generation, folder, hidden) = (self.generation, self.folder.clone(), self.show_hidden);

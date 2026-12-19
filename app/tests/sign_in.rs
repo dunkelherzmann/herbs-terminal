@@ -71,6 +71,14 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         harness.get_by_label("Password");
         let (heading, responses, fields) = harness.state().explorer.bridge_dialog().expect("the Sign in bar is a question");
         assert_eq!((heading.as_str(), responses, fields), ("Sign in to herbs-test@192.0.2.10", vec!["Sign In".to_string()], 1));
+        // The sidebar's places list nothing before the sign-in: the question stays, no alert over it.
+        harness.get_by_label("Home").click();
+        harness.run();
+        harness.state_mut().explorer.wait_idle();
+        harness.run();
+        assert_eq!(harness.state().explorer.bridge_dialog().map(|d| d.0), Some("Sign in to herbs-test@192.0.2.10".to_string()));
+        let status = harness.state_mut().explorer.bridge_state()["status"].clone();
+        assert!(status.as_str().is_none_or(|s| !s.contains("SFTP")), "no listing was tried: {status}");
         let mode = if dark { "dark" } else { "light" };
         shot(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
         for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
