@@ -193,9 +193,11 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [ ] Linux
 - [x] 2026-12-18 (Mac): **release.sh --publish pushed the tag with git push, which the local trunk setup refuses.** It now lets GitHub make the tag at the built commit, as Herb's Download Manager's does. The version moves to 1.2, past the 1.1.81 and 1.1.54 copies already installed, since the recreated history counts fewer commits.
   - [x] Mac
-- [ ] 2026-12-19 (Linux): **Installing the Flatpak warned that the GNOME 49 runtime is end-of-life** (since 2026-10-18). The Flatpak now uses GNOME 51, the newest runtime on Flathub.
-  - [ ] Linux
+- [x] 2026-12-19 (Linux): **Installing the Flatpak warned that the GNOME 49 runtime is end-of-life** (since 2026-10-18). The Flatpak now uses GNOME 51, the newest runtime on Flathub.
+  - [x] Linux
 - [ ] 2026-12-19 (Linux, *found in review*: the Designer, NE1 pictures): **Two light-mode texts in the explorer are too faint.** The status line ("0 items", 2.7:1) and the shortcut text in File Actions ("Ctrl+L", 3.6:1) are below the 4.5:1 contrast text needs.
   - [ ] Linux
 - [ ] 2026-12-19 (Linux, *found in review*: the Designer, NE1 pictures): **A long device name is cut off in the explorer's side pane** ("ubuntu-upgrade-…" under Devices), with no way to read the rest.
   - [ ] Linux
+- [x] 2026-12-19 (Mac, *found in the scan after Contacts Optimizer 0.3.0*): **The Mac program named my home folder.** Panic messages keep the source files' paths, so v1.2.1's herbs-terminal held `/Users/<me>/...` paths. `macos/scripts/build.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first).
+  - [x] Mac

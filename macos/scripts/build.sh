@@ -22,13 +22,20 @@ APP_BUNDLE="$ROOT_DIR/dist/$DISPLAY_NAME.app"
 CONTENTS="$APP_BUNDLE/Contents"
 
 cd "$ROOT_DIR"
-cargo build --release --locked -p herbs-terminal
+# Panic messages keep the source paths: name the toolchain and this checkout without the home folder.
+RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup --remap-path-prefix=$ROOT_DIR=/build" \
+  cargo build --release --locked -p herbs-terminal
 
 rm -rf "$APP_BUNDLE"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 cp "target/release/$EXECUTABLE" "$CONTENTS/MacOS/$EXECUTABLE"
 cp macos/Assets/HerbsTerminal.icns "$CONTENTS/Resources/HerbsTerminal.icns"
 cp LICENSE NOTICES "$CONTENTS/Resources/"
+# A public build must not carry this Mac's home folder, which holds my first name (panic messages keep source paths).
+if grep -q -a -F "$HOME/" "$CONTENTS/MacOS/$EXECUTABLE"; then
+  echo "build.sh: $EXECUTABLE still names $HOME; the paths are not remapped" >&2
+  exit 1
+fi
 
 cat >"$CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
