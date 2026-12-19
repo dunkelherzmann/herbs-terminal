@@ -1891,12 +1891,14 @@ impl Explorer {
     }
 
     fn column(&mut self, ui: &mut egui::Ui, shared: &mut Shared, chrome: &Chrome) {
+        if self.sign_in.is_some() {
+            // Nothing is listed until the explorer has logged in: the sign-in takes the whole column.
+            self.sign_in_panel(ui, chrome);
+            return;
+        }
         let full = ui.max_rect();
         if self.admin.is_some() || self.admin_prompt.is_some() {
             self.admin_bar(ui, chrome);
-        }
-        if self.sign_in.is_some() {
-            self.sign_in_bar(ui, chrome);
         }
         self.nav_row(ui, shared, chrome);
         if self.filter.is_some() {
@@ -2414,20 +2416,29 @@ impl Explorer {
         chosen
     }
 
-    fn sign_in_bar(&mut self, ui: &mut egui::Ui, chrome: &Chrome) {
-        let width = ui.max_rect().width();
+    fn sign_in_panel(&mut self, ui: &mut egui::Ui, chrome: &Chrome) {
         let label = self.label.clone();
-        let (r, _) = ui.allocate_exact_size(vec2(width, 64.0), Sense::hover());
-        hairline(ui, r.bottom() - 0.5, r.left(), r.right(), chrome);
-        let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(r.shrink2(vec2(10.0, 4.0))).layout(egui::Layout::top_down(egui::Align::Min)));
-        bar.spacing_mut().item_spacing = vec2(8.0, 4.0);
+        let area = ui.max_rect();
+        ui.allocate_rect(area, Sense::hover());
+        let width = 320.0_f32.min(area.width() - 32.0);
+        let inner = Rect::from_center_size(area.center(), vec2(width, 150.0));
+        let mut panel = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Center)));
+        panel.spacing_mut().item_spacing = vec2(8.0, 8.0);
         let Some(prompt) = &mut self.sign_in else { return };
         let mut submit = false;
-        bar.label(egui::RichText::new(format!("Sign in to {label}")).strong());
-        bar.horizontal(|ui| {
-            let field = ui.add(egui::TextEdit::singleline(&mut prompt.password).password(true).hint_text("Password").desired_width(200.0).interactive(!prompt.checking));
+        panel.label(egui::RichText::new(format!("Sign in to {label}")).strong().size(15.0));
+        panel.label(egui::RichText::new("Windows' ssh can't share the terminal's login, so the explorer logs in on its own.").color(chrome.secondary).size(12.0));
+        panel.horizontal(|ui| {
+            let button = 76.0;
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut prompt.password)
+                    .password(true)
+                    .hint_text("Password")
+                    .desired_width(width - button - 8.0)
+                    .interactive(!prompt.checking),
+            );
             field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Password"));
-            let field = field.on_hover_text(format!("Your password on {label}. The explorer logs in on its own: Windows' ssh can't share the terminal's login."));
+            let field = field.on_hover_text(format!("Your password on {label}. It's kept in memory only while the tab is connected."));
             if prompt.focus {
                 field.request_focus();
                 prompt.focus = false;
@@ -2435,16 +2446,19 @@ impl Explorer {
             if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !prompt.checking {
                 submit = true;
             }
-            if prompt.checking {
-                ui.add(egui::Spinner::new().size(12.0));
-            }
-            if ui.add_enabled(!prompt.checking, egui::Button::new("Sign In")).on_hover_text("Log the explorer in with this password.").clicked() {
+            let sign_in = ui.add_enabled_ui(!prompt.checking, |ui| ui.add_sized(vec2(button, 22.0), egui::Button::new("Sign In"))).inner;
+            if sign_in.on_hover_text("Log the explorer in with this password.").clicked() {
                 submit = true;
             }
-            if let Some(error) = &prompt.error {
-                ui.label(egui::RichText::new(error.as_str()).color(chrome.danger).size(11.0));
-            }
         });
+        if prompt.checking {
+            panel.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(12.0));
+                ui.label(egui::RichText::new("Signing in…").color(chrome.secondary).size(12.0));
+            });
+        } else if let Some(error) = &prompt.error {
+            panel.label(egui::RichText::new(error.as_str()).color(chrome.danger).size(12.0));
+        }
         if submit {
             self.submit_sign_in();
         }
