@@ -2443,11 +2443,13 @@ impl Explorer {
             let field = ui.add(
                 egui::TextEdit::singleline(&mut prompt.password)
                     .password(true)
-                    .hint_text(egui::RichText::new("Password").color(if ui.visuals().dark_mode { chrome.secondary } else { Color32::from_gray(0x6E) }))
+                    .hint_text(egui::RichText::new("Password").color(if ui.visuals().dark_mode { chrome.secondary } else { Color32::from_gray(0x66) }))
                     .desired_width(width - button - 8.0)
                     .interactive(!prompt.checking),
             );
             field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Password"));
+            // Sign In takes the field's height, so the two line up in the row.
+            let field_height = field.rect.height();
             let field = field.on_hover_text(format!("Your password on {label}. It's kept in memory only while the tab is connected."));
             if prompt.focus {
                 field.request_focus();
@@ -2456,7 +2458,7 @@ impl Explorer {
             if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !prompt.checking {
                 submit = true;
             }
-            let sign_in = ui.add_enabled_ui(!prompt.checking, |ui| ui.add_sized(vec2(button, 22.0), egui::Button::new("Sign In"))).inner;
+            let sign_in = ui.add_enabled_ui(!prompt.checking, |ui| ui.add_sized(vec2(button, field_height), egui::Button::new("Sign In"))).inner;
             if sign_in.on_hover_text("Log the explorer in with this password.").clicked() {
                 submit = true;
             }

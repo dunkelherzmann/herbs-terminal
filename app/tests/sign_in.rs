@@ -67,8 +67,9 @@ fn shot(harness: &mut Harness<'static, State>, name: &str) {
 fn a_typed_login_asks_for_the_password_before_showing_files() {
     for dark in [false, true] {
         let mut harness = harness(dark);
-        harness.get_by_label("Sign In");
-        harness.get_by_label("Password");
+        // Sign In lines up with the field beside it.
+        let (button, field) = (harness.get_by_label("Sign In").rect(), harness.get_by_label("Password").rect());
+        assert_eq!((button.top(), button.bottom()), (field.top(), field.bottom()), "Sign In lines up with the field");
         let (heading, responses, fields) = harness.state().explorer.bridge_dialog().expect("the Sign in bar is a question");
         assert_eq!((heading.as_str(), responses, fields), ("Sign in to herbs-test@192.0.2.10", vec!["Sign In".to_string()], 1));
         // The sidebar's places list nothing before the sign-in: the question stays, no alert over it.

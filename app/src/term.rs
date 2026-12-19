@@ -735,7 +735,7 @@ pub mod process {
         all().into_iter().find(|p| p.0 == pid).map(|p| program_name(&p.2))
     }
 
-    #[cfg(windows)]
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn program_name(file: &str) -> String {
         let lower = file.to_ascii_lowercase();
         if lower.ends_with(".exe") { file[..file.len() - 4].to_string() } else { file.to_string() }
@@ -746,13 +746,21 @@ pub mod process {
     /// Like the job a terminal has in front on the Mac and Linux.
     #[cfg(windows)]
     pub fn foreground_child(shell: u32) -> Option<(u32, String)> {
-        let processes = all();
+        let own = std::env::current_exe().ok().and_then(|e| e.file_name().map(|f| f.to_string_lossy().into_owned())).unwrap_or_default();
+        foreground_in(&all(), shell, &own)
+    }
+
+    /// The walk `foreground_child` makes over `processes` (id, parent id, program file name). It stops at ssh when
+    /// ssh's child is this app (`own`): that is ssh's password helper, and the tab still runs ssh while it asks.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn foreground_in(processes: &[(u32, u32, String)], shell: u32, own: &str) -> Option<(u32, String)> {
         let newest_child = |parent: u32| {
             processes.iter().rfind(|(pid, p, file)| *p == parent && *pid != parent && !is_console_host(file))
         };
         let mut found = newest_child(shell)?;
         for _ in 0..16 {
             match newest_child(found.0) {
+                Some(next) if program_name(&found.2).eq_ignore_ascii_case("ssh") && next.2.eq_ignore_ascii_case(own) => break,
                 Some(next) => found = next,
                 None => break,
             }
@@ -775,7 +783,7 @@ pub mod process {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn is_console_host(file: &str) -> bool {
         let lower = file.to_ascii_lowercase();
         lower == "conhost.exe" || lower == "openconsole.exe"
@@ -855,6 +863,23 @@ pub mod process {
 #[cfg(test)]
 mod tests {
     use super::OscScanner;
+
+    #[test]
+    fn ssh_stays_in_front_while_its_password_helper_asks() {
+        let own = "herbs-terminal.exe";
+        let mut processes = vec![(10, 1, "cmd.exe".to_string()), (11, 10, "conhost.exe".to_string()), (20, 10, "ssh.exe".to_string())];
+        assert_eq!(super::process::foreground_in(&processes, 10, own), Some((20, "ssh".into())));
+        processes.push((30, 20, "herbs-terminal.exe".to_string()));
+        assert_eq!(super::process::foreground_in(&processes, 10, own), Some((20, "ssh".into())));
+        // Another program's child is still followed down, and so is this app run from the shell.
+        processes.push((40, 10, "cmd.exe".to_string()));
+        processes.push((41, 40, "herbs-terminal.exe".to_string()));
+        assert_eq!(super::process::foreground_in(&processes, 10, own), Some((41, "herbs-terminal".into())));
+        processes.push((50, 1, "powershell.exe".to_string()));
+        processes.push((51, 50, "ssh.exe".to_string()));
+        processes.push((52, 51, "plink.exe".to_string()));
+        assert_eq!(super::process::foreground_in(&processes, 50, own), Some((52, "plink".into())));
+    }
 
     #[test]
     fn what_is_restored_goes_above_a_screen_that_stays_as_it_is() {
