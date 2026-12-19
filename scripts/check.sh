@@ -77,10 +77,12 @@ for machine in $MACHINES; do
         ;;
     windows)
         # One build folder, kept between checks like Linux's, so the run holds the windows slot: two checks at once
-        # (two worktrees) replaced each other's sources mid-build and raced on one target folder (2026-12-19).
-        REMOTE="(if not exist %LOCALAPPDATA%\\$DIR mkdir %LOCALAPPDATA%\\$DIR) & cd /d %LOCALAPPDATA%\\$DIR && (for %d in (app core parity) do @if exist %d rmdir /s /q %d) & tar -xf ..\\$DIR.tar && del ..\\$DIR.tar && $STEPS"
+        # (two worktrees) replaced each other's sources mid-build and raced on one target folder (2026-12-19). It is in
+        # %USERPROFILE%\.cache, which Defender excludes: in %LOCALAPPDATA% a link with no other run beside it failed
+        # on a fresh test .exe (LNK1104, can't open the file), most likely Defender scanning it.
+        REMOTE="(if not exist %USERPROFILE%\\.cache\\$DIR mkdir %USERPROFILE%\\.cache\\$DIR) & cd /d %USERPROFILE%\\.cache\\$DIR && (for %d in (app core parity) do @if exist %d rmdir /s /q %d) & tar -xf ..\\$DIR.tar && del ..\\$DIR.tar && $STEPS"
         # shellcheck disable=SC2016 # expanded by the inner sh
-        set -- sh -c 'W="$(mc-exec "$1" "echo %LOCALAPPDATA%" | tr -d "\r\n")" && [ -n "$W" ] \
+        set -- sh -c 'W="$(mc-exec "$1" "echo %USERPROFILE%\\.cache" | tr -d "\r\n")" && [ -n "$W" ] \
             && mc-exec "$1" --put "$2" "$W\\$3.tar" && mc-exec "$1" --timeout 3500 "$4"' \
             sh "$WINDOWS" "$TAR" "$DIR" "$REMOTE"
         (if [ -f "$SLOT" ]; then python3 "$SLOT" run windows --who "check.sh $COMMIT" -- "$@"; else "$@"; fi
