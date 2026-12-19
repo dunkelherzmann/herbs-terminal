@@ -41,6 +41,28 @@ fn harness(dark: bool) -> Harness<'static, State> {
     harness
 }
 
+/// Saves NAME.png and NAME.controls.json beside it: every named control's place in points, so spacing can be
+/// measured (as the explorer's own pictures do).
+fn shot(harness: &mut Harness<'static, State>, name: &str) {
+    picture(harness, name);
+    fn walk(node: egui_kittest::kittest::AccessKitNode<'_>, ppp: f64, out: &mut Vec<serde_json::Value>) {
+        let label = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
+        if let (false, Some(r)) = (label.is_empty(), node.bounding_box()) {
+            let rect = [r.x0 / ppp, r.y0 / ppp, (r.x1 - r.x0) / ppp, (r.y1 - r.y0) / ppp];
+            out.push(serde_json::json!({"role": format!("{:?}", node.role()), "label": label, "rect": rect}));
+        }
+        for child in node.children() {
+            walk(child, ppp, out);
+        }
+    }
+    let mut controls = Vec::new();
+    let ppp = harness.ctx.pixels_per_point() as f64;
+    walk(egui_kittest::kittest::NodeT::accesskit_node(&harness.root()), ppp, &mut controls);
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/pictures");
+    let json = serde_json::json!({"controls": controls});
+    std::fs::write(dir.join(name.replace(".png", ".controls.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
+}
+
 #[test]
 fn a_typed_login_asks_for_the_password_before_showing_files() {
     for dark in [false, true] {
@@ -50,20 +72,23 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         let (heading, responses, fields) = harness.state().explorer.bridge_dialog().expect("the Sign in bar is a question");
         assert_eq!((heading.as_str(), responses, fields), ("Sign in to herbs-test@192.0.2.10", vec!["Sign In".to_string()], 1));
         let mode = if dark { "dark" } else { "light" };
-        picture(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
+        shot(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
         for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
             harness.get_by_label(control).hover();
             harness.run_steps(60);
-            picture(&mut harness, &format!("sign-in-{}-{mode}-{name}.png", std::env::consts::OS));
+            shot(&mut harness, &format!("sign-in-{}-{mode}-{name}.png", std::env::consts::OS));
         }
         // A password the host doesn't take (nothing answers at this test address): checking, then the error.
         assert!(harness.state_mut().explorer.bridge_answer("Sign In", &["not-the-password".into()]));
         harness.run_steps(20);
         assert_eq!(harness.state().explorer.bridge_dialog(), None, "no question while it checks");
-        picture(&mut harness, &format!("sign-in-{}-{mode}-checking.png", std::env::consts::OS));
+        shot(&mut harness, &format!("sign-in-{}-{mode}-checking.png", std::env::consts::OS));
         harness.state_mut().explorer.wait_idle();
         harness.run();
+        // The pointer leaves Sign In, as a person's would once they look at the message.
+        harness.get_by_label("Sign in to herbs-test@192.0.2.10").hover();
+        harness.run_steps(60);
         harness.get_by_label("That password wasn't accepted. Try again.");
-        picture(&mut harness, &format!("sign-in-{}-{mode}-error.png", std::env::consts::OS));
+        shot(&mut harness, &format!("sign-in-{}-{mode}-error.png", std::env::consts::OS));
     }
 }

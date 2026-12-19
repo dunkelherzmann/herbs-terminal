@@ -2428,12 +2428,18 @@ impl Explorer {
         let mut submit = false;
         panel.label(egui::RichText::new(format!("Sign in to {label}")).strong().size(15.0));
         panel.label(egui::RichText::new("Windows' ssh can't share the terminal's login, so the explorer logs in on its own.").color(chrome.text).size(12.0));
+        // Above the field, where Sign In's hover text never covers it; the theme's danger red is too dark on the dark
+        // background for 12 pt text, so dark mode takes a lighter red.
+        if let Some(error) = prompt.error.as_ref().filter(|_| !prompt.checking) {
+            let red = if panel.visuals().dark_mode { Color32::from_rgb(0xF0, 0x62, 0x5A) } else { chrome.danger };
+            panel.label(egui::RichText::new(error.as_str()).color(red).strong().size(12.0));
+        }
         panel.horizontal(|ui| {
             let button = 76.0;
             let field = ui.add(
                 egui::TextEdit::singleline(&mut prompt.password)
                     .password(true)
-                    .hint_text("Password")
+                    .hint_text(egui::RichText::new("Password").color(if ui.visuals().dark_mode { chrome.secondary } else { Color32::from_gray(0x6E) }))
                     .desired_width(width - button - 8.0)
                     .interactive(!prompt.checking),
             );
@@ -2451,12 +2457,10 @@ impl Explorer {
                 submit = true;
             }
         });
-        // Body text colour: the secondary grey and the danger red are too faint for 12 pt text in one of the modes.
+        // Body text colour: the secondary grey is too faint for 12 pt text in light mode.
         if prompt.checking {
             panel.add(egui::Spinner::new().size(16.0).color(chrome.text));
             panel.label(egui::RichText::new("Signing in…").color(chrome.text).size(12.0));
-        } else if let Some(error) = &prompt.error {
-            panel.label(egui::RichText::new(error.as_str()).color(chrome.text).strong().size(12.0));
         }
         if submit {
             self.submit_sign_in();
