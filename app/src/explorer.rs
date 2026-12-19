@@ -2165,7 +2165,8 @@ impl Explorer {
     /// The clickable path: one button per folder, the current one bold. A long path first shortens the folders
     /// before the current one to their first letters and "…", the farthest first, as the Mac's Finder does in its path
     /// bar; when that isn't enough, the farthest folders fold into one "…" button whose menu lists them (as Finder,
-    /// Files and File Explorer do). No button is ever drawn cut off.
+    /// Files and File Explorer do). Folding goes further rather than leave every folder before the current one at one
+    /// letter, so the nearest keeps its name. No button is ever drawn cut off.
     fn breadcrumb(&self, ui: &mut egui::Ui, rect: Rect, chrome: &Chrome) -> Option<String> {
         let segments = crumbs(&self.host, &self.folder);
         if segments.is_empty() {
@@ -2207,11 +2208,11 @@ impl Explorer {
             widths.iter().map(|w| w + 8.0 + 2.0).sum::<f32>() - 2.0 + chevrons as f32 * CHEVRON
         };
         let last = segments.len() - 1;
-        let mut folded = 0;
-        let laid = loop {
+        // The path with the first `folded` folders behind "…": the rest shortened farthest first, the current folder
+        // only once every other one is folded. Returns the layout and the points still over the room.
+        let fit = |folded: usize| {
             let mut laid = full.clone();
             let mut over = measure(folded, &laid) - rect.width();
-            // Shorten what shows, farthest first; the current folder only once every other one is folded.
             let shortenable = if folded >= last { folded..=last } else { folded..=last - 1 };
             for index in shortenable {
                 if over <= 0.0 {
@@ -2224,17 +2225,34 @@ impl Explorer {
                 laid[index] = shorten(index, (width - over).max(floor[index]));
                 over -= width - laid[index].size().x;
             }
-            if over <= 0.0 || folded == last {
-                if over > 0.0 {
-                    // Even "…" and the current folder's first letter don't fit: cut the current folder to the room.
-                    let fold = if folded > 0 { fold_galley.size().x + 8.0 + 2.0 + CHEVRON } else { 0.0 };
-                    let room = rect.width() - fold - 8.0;
-                    laid[last] = shorten(last, room.max(0.0));
-                }
-                break laid;
-            }
-            folded += 1;
+            (laid, over)
         };
+        let one_letter = |laid: &[std::sync::Arc<egui::Galley>], index: usize| laid[index].text() == segments[index].0.chars().take(1).collect::<String>() + "…";
+        let whole = |laid: &[std::sync::Arc<egui::Galley>], index: usize| laid[index].text() == segments[index].0;
+        let mut folded = 0;
+        let (mut laid, mut over) = fit(0);
+        while over > 0.0 && folded < last {
+            folded += 1;
+            (laid, over) = fit(folded);
+        }
+        // Once every farther folder is down to one letter (or can't shorten, as `/`) and the nearest folder before the
+        // current one is shortened too, fold farther ones instead: the nearest gets the room they free and reads whole,
+        // or at least more than its first letter. The nearest itself never folds this way.
+        let crowded = last >= 1 && folded + 1 < last && !whole(&laid, last - 1) && (folded..last - 1).all(|index| one_letter(&laid, index) || laid[index].size().x <= floor[index]);
+        if over <= 0.0 && crowded {
+            let tries: Vec<_> = (folded + 1..last).map(|more| (more, fit(more))).filter(|(_, (_, over))| *over <= 0.0).collect();
+            let pick = tries.iter().find(|(_, (laid, _))| whole(laid, last - 1)).or_else(|| if one_letter(&laid, last - 1) { tries.iter().find(|(_, (laid, _))| !one_letter(laid, last - 1)) } else { None });
+            if let Some((more, (better, _))) = pick {
+                folded = *more;
+                laid = better.clone();
+            }
+        }
+        if over > 0.0 {
+            // Even "…" and the current folder's first letter don't fit: cut the current folder to the room.
+            let fold = if folded > 0 { fold_galley.size().x + 8.0 + 2.0 + CHEVRON } else { 0.0 };
+            let room = rect.width() - fold - 8.0;
+            laid[last] = shorten(last, room.max(0.0));
+        }
         let mut x = rect.left();
         let mut chosen = None;
         let mut drawn = self.crumbs_drawn.borrow_mut();
@@ -2268,7 +2286,7 @@ impl Explorer {
                 painter.rect_filled(segment, 4.0, fill);
                 painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
-                let list = segments[..folded].iter().map(|(_, path)| path.as_str()).collect::<Vec<_>>().join("\n");
+                let list = segments[..folded].iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\n");
                 let response = response.on_hover_text(format!("{list}\nClick to open one of these folders."));
                 egui::Popup::menu(&response).align(egui::RectAlign::BOTTOM_START).show(|ui| {
                     for (name, path) in &segments[..folded] {

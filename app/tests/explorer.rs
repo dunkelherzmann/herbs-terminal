@@ -396,6 +396,15 @@ fn narrow_window_keeps_every_control_and_the_path() {
             let shown = crumb["shown"].as_str().unwrap();
             assert!(shown != "…" && !shown.is_empty(), "{} shows as {shown:?} at {width} points: at least its first letter shows", crumb["name"]);
         }
+        // The farthest folders fold before every folder ahead of the current one is down to one letter: the nearest,
+        // terminal, keeps its name unless it is the only one shown.
+        let shown_of = |name: &str| crumbs.iter().find(|c| c["name"] == name).and_then(|c| c["shown"].as_str()).map(str::to_string);
+        if crumbs.len() >= 3 {
+            assert_ne!(shown_of(parent).as_deref(), Some("t…"), "every folder before sub is one letter at {width} points: {crumbs:?}");
+        }
+        if width == 605.0 {
+            assert_eq!(shown_of(parent).as_deref(), Some(parent), "terminal isn't whole at 605 points: {crumbs:?}");
+        }
         let all = deep.components().count();
         if crumbs.len() < all {
             let folded = harness.get_by_label("Earlier folders").rect();
@@ -423,6 +432,13 @@ fn narrow_window_keeps_every_control_and_the_path() {
                     harness.step();
                 }
                 harness.run();
+                if name == "folded" {
+                    // The hover text names the folded folders, as the menu does, not their whole paths.
+                    let node = egui_kittest::kittest::NodeT::accesskit_node(&harness.get_by_label_contains("Click to open one of these folders."));
+                    let tip = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
+                    let lines: Vec<&str> = tip.lines().collect();
+                    assert!(lines.len() >= 2 && lines[..lines.len() - 1].iter().all(|l| *l == "/" || (!l.contains('/') && !l.contains('\\'))), "the folded folders' hover text lists paths: {tip:?}");
+                }
                 picture(&mut harness, &format!("explorer-narrow-605-hover-{name}.png"));
                 harness.hover_at(egui::pos2(width / 2.0, 300.0));
                 harness.run();
