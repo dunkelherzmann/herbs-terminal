@@ -217,3 +217,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
   - [x] Linux
   - [x] Windows
+- [x] 2026-12-19 (Windows, *found in the checks*: a9e7d22 and 44c9ed7): **The explorer's file tests failed together on Windows, then passed on a rerun.** Each test run clears away folders left by earlier runs, and on Windows it counted every other process as finished, so a run that started while another was going deleted the other run's folders halfway through. It now asks Windows whether the process is still running, and a test checks that a running process's folder stays and a finished one's goes.
+  - [x] Windows
