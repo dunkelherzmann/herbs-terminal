@@ -1,6 +1,6 @@
 # Feature check: Windows
 
-What the GUI tests found for each of the 203 features in `parity/features.md`, from the run of 2026-11-30 09:08. Each test starts a fresh private copy of the app and drives it through its test bridge (`parity/tests/BRIDGE.md`). `parity/tests/report.py` writes this page; rerun the tests and the report rather than editing it.
+What the GUI tests found for each of the 203 features in `parity/features.md`, from the run of 2026-12-19 01:30. Each test starts a fresh private copy of the app and drives it through its test bridge (`parity/tests/BRIDGE.md`). `parity/tests/report.py` writes this page; rerun the tests and the report rather than editing it.
 
 <!-- status -->
 **The debug build is slow at its encryption on this computer:** L3 (and sometimes L2) keeps the window busy long enough for the watcher to call it stopped. Both work in the release build.
@@ -10,20 +10,20 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 
 ## Summary
 
-| Works | Works (partly checked) | Broken | Not checked | N/A |
-|---|---|---|---|---|
-| 176 | 3 | 3 | 9 | 12 |
+| Works | Broken | N/A |
+|---|---|---|
+| 187 | 4 | 12 |
 
 ## W: Window and toolbar
 
 | Id | Feature | Result |
 |---|---|---|
 | W1 | New Tab button. | Works |
-| W2 | Connect via SSH button; highlighted while connected, then shows the connection details… | Not checked: checked as S10 |
+| W2 | Connect via SSH button; highlighted while connected, then shows the connection details… | Works |
 | W3 | Title in the middle: `the test host ~`, following the shell's title, current folder and… | Works |
 | W4 | Secrets in a command line (`user:pass@`, `--password=`, `*_TOKEN=`) hidden in the title. | Works |
 | W5 | Double-click the title: default window size and text zoom. Right-click: make the current… | Works |
-| W6 | Export Session button and shortcut: whole scrollback to `<tab> <Unix time>.txt`, the… | Works |
+| W6 | Export Text button and shortcut: whole scrollback to `<tab> <Unix time>.txt`, the time… | Works |
 | W7 | Take Screenshot button and shortcut: the focused terminal's whole session, scrollback… | Works |
 | W8 | Show File Explorer / Show Terminal button. | Works |
 | W9 | MultiExec button (toggle). | Works |
@@ -33,12 +33,12 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | W14 | Main Menu ▸ Zoom: Bigger, Smaller, Default. | Works |
 | W15 | Main Menu ▸ Appearance: System / Light / Dark, color preset list, Import iTerm2 Color… | Works |
 | W16 | Main Menu: Toggle Full Screen, Settings…, About (author and GitHub link). | Works |
-| W17 | Hover hints on every control after about half a second, also in the background; screen… | Not checked: checked by hand: the bridge doesn't report hover texts |
+| W17 | Hover hints on every control after about half a second, also in the background; screen… | Works |
 | W18 | New Window. | Works |
 | W19 | Every menu in the window: on the Mac the system menu bar holds only the app menu, the… | Works |
 | W20 | A closed window leaves the session: after New Window and closing that window with its… | Works |
 | W21 | On Linux Ctrl+Shift+Q closes the window (Window ▸ Close Window), as in Ptyxis; the app… | N/A: Ctrl+Shift+Q quits on Windows; ⌘Q quits on the Mac |
-| W22 | Export Selected Text (⇧⌘S) saves the selection to a private text file; Take Screenshot… | Works |
+| W22 | Export Selected Text As (⇧⌘S) saves the selection to a private text file; Take… | Works |
 | W23 | A window that is minimized, covered or on another desktop keeps working: output, titles,… | Works |
 
 ## T: Tabs
@@ -75,7 +75,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | P2 | A new pane uses the current pane's profile and folder. | Works |
 | P3 | Close Pane shortcut; `exit` closes a pane. | Works |
 | P4 | Select Next / Previous Pane. | Works |
-| P5 | Focused pane outlined; Zoom, Clear, Reset and Find act on it. | Not checked: visual: shown in the window's picture, not reported by the bridge |
+| P5 | Focused pane outlined; Zoom, Clear, Reset and Find act on it. | Works |
 | P6 | The tab's SSH connection and explorer belong to its first pane; the next pane takes over… | Works |
 | P7 | ⌘W closes the focused pane while the tab has several, and the tab otherwise. | Works |
 
@@ -96,7 +96,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | B11 | Reset and Hard Reset. | Works |
 | B12 | Zoom: Bigger, Smaller, Default; zoom saved in the profile, Default clears it. | Works |
 | B13 | Secure Keyboard Entry (Mac only; Linux and Windows are exempt). | N/A: a macOS feature |
-| B14 | Full color, bold/italic/underline, wide characters, mouse reporting for full-screen… | Works (partly checked): visual: needs a person to look at the window |
+| B14 | Full color, bold/italic/underline, wide characters, mouse reporting for full-screen… | Works |
 | B15 | Typing with an input method (Chinese, Japanese, Korean): composition at the cursor, in… | Works |
 | B16 | The bell sounds and flashes by default. | Works |
 | B17 | Find: the first match is the one nearest the prompt, Return goes to the next match… | Works |
@@ -128,10 +128,10 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 
 | Id | Feature | Result |
 |---|---|---|
-| M1 | Shell menu: New Tab, Export Session, Take Screenshot, New Tab with Profile, Use Profile. | Works |
+| M1 | Shell menu: New Tab, Export Text As, Take Screenshot, New Tab with Profile, Use Profile. | Works |
 | M2 | Shell menu: Split Vertically / Horizontally, Close Pane, Next / Previous Pane. | Works |
 | M3 | Shell menu: MultiExec, Run Command on Hosts…. | Works |
-| M4 | Shell menu: New Remote Connection, Disconnect. | Works |
+| M4 | Shell menu: Connect via SSH, Disconnect. | Works |
 | M5 | Shell menu: Previous / Next Tab, Rename Tab, Move Tab Left / Right. | Works |
 | M6 | Shell menu: Reset, Hard Reset. | Works |
 | M7 | Edit: Clear to Start, Clear Scrollback. | Works |
@@ -154,7 +154,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | R9 | Settings ▸ Terminal: Option as Meta, scrollback 100–1,000,000, bell, where new tabs… | Works |
 | R10 | Settings ▸ Window: columns × rows for new windows (default 100 × 30; 80 × 24 on Linux),… | Works |
 | R11 | Settings ▸ Colors: color scheme, presets, import and removal. | Works |
-| R12 | Light and dark follow the system, for the whole app (dialogs and Settings included). | Not checked: visual: needs pictures in light and dark mode |
+| R12 | Light and dark follow the system, for the whole app (dialogs and Settings included). | Works |
 | R13 | On Linux Alt is Meta by default: Alt+b at a bash prompt moves back a word, and the… | N/A: Option types special characters on the Mac, as in Terminal; Command Prompt has no Meta |
 | R14 | On Linux a blinking cursor blinks only while GNOME's cursor-blink setting is on. | N/A: GNOME's cursor-blink setting; on the Mac and Windows the profile alone decides |
 | R15 | Settings ▸ Terminal: Copy text when it's selected (off by default). | Works |
@@ -168,13 +168,13 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 |---|---|---|
 | S1 | Connect via SSH dialog: host, port (22), username, password or saved login; save or use… | Works |
 | S2 | Once logged in, the explorer moves to the same host and account. | Works |
-| S3 | Typing `ssh user@host` or `ssh alias` in a local shell is followed like Connect via SSH… | **Broken**: A typed ssh is followed, and exit returns the tab (zsh; Command Prompt on Windows): expected a login to the test host (saw: {'state':… |
+| S3 | Typing `ssh user@host` or `ssh alias` in a local shell is followed like Connect via SSH… | **Broken**: A typed ssh is followed, and exit returns the tab (zsh; Command Prompt on Windows): expected a login to the test host (saw: {'state':… (known; owed to TS1-windows-typed-ssh) |
 | S4 | Exit or Disconnect returns the tab, title and explorer to this computer. | Works |
 | S5 | Failed login or dropped link: a banner with the real state; title back to local. | Works |
-| S6 | Shared connection (ControlMaster) so the explorer and transfers reuse the shell's login;… | Works (partly checked): needs the user's own ssh setup or a dropped link; not automated yet |
+| S6 | Shared connection (ControlMaster) so the explorer and transfers reuse the shell's login;… | Works |
 | S7 | No command line, password or token on screen or in history; saved password through… | Works |
-| S8 | Host-key questions, one-time codes and retries asked in the terminal. | Not checked: needs the user's own ssh setup or a dropped link; not automated yet |
-| S9 | Your own `~/.ssh/config`, agent, keys and jump hosts are used. | Not checked: needs the user's own ssh setup or a dropped link; not automated yet |
+| S8 | Host-key questions, one-time codes and retries asked in the terminal. | **Broken**: Host-key questions and password retries are asked in the terminal: expected a login to the test host (saw: {'state': 'local'}; 1… (known; owed to TS1-windows-typed-ssh) |
+| S9 | Your own `~/.ssh/config`, agent, keys and jump hosts are used. | **Broken**: Your own ssh configuration: a Host alias is followed to the host it names: expected a login to the test host (saw: {'state': 'local'}; 1… (known; owed to TS1-windows-typed-ssh) |
 | S10 | Connection details popover (account, host, port, route, remote home, time) with… | Works |
 | S11 | Switching to the explorer after a `cd` on the host opens it in that folder (Linux hosts,… | Works |
 
@@ -204,11 +204,11 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | Id | Feature | Result |
 |---|---|---|
 | X1 | Upload and download single files and folder trees. | Works |
-| X2 | Progress strip with Cancel and Retry; Clear Finished. | Works (partly checked): the slow source is a named pipe, which Windows doesn't have |
+| X2 | Progress strip with Cancel and Retry; Clear Finished. | Works |
 | X3 | Up to 16 requests in flight. | N/A: the host's SFTP server is paused from the tab's own shell, which Windows' ssh can't share with the explorer |
 | X4 | A server silent for 30 s ends the request with an error; Reload works again. | N/A: the host's SFTP servers are paused from the tab's own shell, which Windows' ssh can't share with the explorer |
-| X5 | Local copy, move and Trash run in the background with a "Copying…" note. | Not checked: the slow source is a named pipe, which Windows doesn't have |
-| X6 | Staged uploads (temporary name, exclusive, renamed into place). | Not checked: the slow source is a named pipe, which Windows doesn't have |
+| X5 | Local copy, move and Trash run in the background with a "Copying…" note. | Works |
+| X6 | Staged uploads (temporary name, exclusive, renamed into place). | Works |
 | X7 | Name clashes get new names; links to folders inside trees are skipped. | Works |
 
 ## D: Text editor
@@ -253,7 +253,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 |---|---|---|
 | L1 | Login database (host, port, username, password), several logins per host, host names… | Works |
 | L2 | Administrator Password: AES-GCM with PBKDF2 600,000 rounds; locked at start, unlock once… | Works |
-| L3 | Change the Administrator Password re-encrypts everything; removing it asks. | **Broken**: Changing the Administrator Password re-encrypts everything; removing it asks: observer: stopped responding |
+| L3 | Change the Administrator Password re-encrypts everything; removing it asks. | Works |
 | L4 | Plain text needs an explicit choice and a second confirmation. | Works |
 | L5 | First use: explanation with Create Administrator Password, Store as Plain Text, Not Now. | Works |
 | L6 | Manage Logins window: list with host, port, username, hidden password, encrypted or plain. | Works |
@@ -281,7 +281,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 
 | Id | Feature | Result |
 |---|---|---|
-| Y1 | Every control has a screen-reader name and hover hint (hint without repeating the name). | **Broken**: Screen readers read the terminal's text, and hear new output: new output isn't announced (saw: 1 window(s), tabs ['Terminal 1'], 1… |
+| Y1 | Every control has a screen-reader name and hover hint (hint without repeating the name). | **Broken**: Screen readers read the terminal's text, and hear new output: new output isn't announced (saw: 1 window(s), tabs ['Terminal 1'], 1… (known; owed to AN1-announce-output) |
 | Y2 | Selected tab announced (and bold); toggles announce on/off; MultiExec checkboxes named. | Works |
 | Y3 | Password fields have visible labels. | Works |
 | Y4 | Resizing follows Reduce Motion; visual bell limited to twice a second. | Works |
@@ -295,4 +295,4 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | Z2 | Login database that can't be opened: in-memory store, Manage Logins off. | Works |
 | Z3 | Export files readable only by you. | Works |
 | Z4 | A dropped connection is an error, never a crash. | Works |
-| Z5 | Self-contained: nothing extra to install. | Not checked: checked by each platform's packaging script |
+| Z5 | Self-contained: nothing extra to install. | Works |

@@ -1,6 +1,6 @@
 # Feature check: macOS
 
-What the GUI tests found for each of the 203 features in `parity/features.md`, from the run of 2026-11-30 09:55. Each test starts a fresh private copy of the app and drives it through its test bridge (`parity/tests/BRIDGE.md`). `parity/tests/report.py` writes this page; rerun the tests and the report rather than editing it.
+What the GUI tests found for each of the 203 features in `parity/features.md`, from the run of 2026-12-19 01:28. Each test starts a fresh private copy of the app and drives it through its test bridge (`parity/tests/BRIDGE.md`). `parity/tests/report.py` writes this page; rerun the tests and the report rather than editing it.
 
 **Statuses:** Works (every check passed) · Works (partly checked: some checks passed, the rest need a person) · **Broken** (a check failed) · Missing (no such command, or greyed out) · Not checked (needs a person or something the bridge can't reach; the reason is given) · Test error (the test itself failed) · No test.
 
@@ -19,7 +19,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | W3 | Title in the middle: `the test host ~`, following the shell's title, current folder and… | Works |
 | W4 | Secrets in a command line (`user:pass@`, `--password=`, `*_TOKEN=`) hidden in the title. | Works |
 | W5 | Double-click the title: default window size and text zoom. Right-click: make the current… | Works |
-| W6 | Export Session button and shortcut: whole scrollback to `<tab> <Unix time>.txt`, the… | Works |
+| W6 | Export Text button and shortcut: whole scrollback to `<tab> <Unix time>.txt`, the time… | Works |
 | W7 | Take Screenshot button and shortcut: the focused terminal's whole session, scrollback… | Works |
 | W8 | Show File Explorer / Show Terminal button. | Works |
 | W9 | MultiExec button (toggle). | Works |
@@ -34,7 +34,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 | W19 | Every menu in the window: on the Mac the system menu bar holds only the app menu, the… | Works |
 | W20 | A closed window leaves the session: after New Window and closing that window with its… | Works |
 | W21 | On Linux Ctrl+Shift+Q closes the window (Window ▸ Close Window), as in Ptyxis; the app… | N/A: Ctrl+Shift+Q quits on Windows; ⌘Q quits on the Mac |
-| W22 | Export Selected Text (⇧⌘S) saves the selection to a private text file; Take Screenshot… | Works |
+| W22 | Export Selected Text As (⇧⌘S) saves the selection to a private text file; Take… | Works |
 | W23 | A window that is minimized, covered or on another desktop keeps working: output, titles,… | Works |
 
 ## T: Tabs
@@ -124,10 +124,10 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 
 | Id | Feature | Result |
 |---|---|---|
-| M1 | Shell menu: New Tab, Export Session, Take Screenshot, New Tab with Profile, Use Profile. | Works |
+| M1 | Shell menu: New Tab, Export Text As, Take Screenshot, New Tab with Profile, Use Profile. | Works |
 | M2 | Shell menu: Split Vertically / Horizontally, Close Pane, Next / Previous Pane. | Works |
 | M3 | Shell menu: MultiExec, Run Command on Hosts…. | Works |
-| M4 | Shell menu: New Remote Connection, Disconnect. | Works |
+| M4 | Shell menu: Connect via SSH, Disconnect. | Works |
 | M5 | Shell menu: Previous / Next Tab, Rename Tab, Move Tab Left / Right. | Works |
 | M6 | Shell menu: Reset, Hard Reset. | Works |
 | M7 | Edit: Clear to Start, Clear Scrollback. | Works |
@@ -277,7 +277,7 @@ What the GUI tests found for each of the 203 features in `parity/features.md`, f
 
 | Id | Feature | Result |
 |---|---|---|
-| Y1 | Every control has a screen-reader name and hover hint (hint without repeating the name). | **Broken**: Screen readers read the terminal's text, and hear new output: new output isn't announced (saw: 1 window(s), tabs ['Terminal 1'], 1… |
+| Y1 | Every control has a screen-reader name and hover hint (hint without repeating the name). | **Broken**: Screen readers read the terminal's text, and hear new output: new output isn't announced (saw: 1 window(s), tabs ['Terminal 1'], 1… (known; owed to AN1-announce-output) |
 | Y2 | Selected tab announced (and bold); toggles announce on/off; MultiExec checkboxes named. | Works |
 | Y3 | Password fields have visible labels. | Works |
 | Y4 | Resizing follows Reduce Motion; visual bell limited to twice a second. | Works |
