@@ -12,7 +12,7 @@ use egui_kittest::Harness;
 use herbs_terminal::theme::{self, Chrome};
 use herbs_terminal::window::Shared;
 
-const PREFIX: &str = "herbs-ui-tests-";
+pub const PREFIX: &str = "herbs-ui-tests-";
 
 /// This test run's own folder in the temp folder, removed when the run ends. The first call also clears away
 /// folders that earlier runs left behind (a run stopped halfway doesn't get to remove its own).
@@ -33,7 +33,7 @@ pub fn root() -> PathBuf {
 }
 
 /// Removes the folders of test runs that are no longer running.
-fn sweep() {
+pub fn sweep() {
     let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -50,9 +50,30 @@ fn running(pid: i32) -> bool {
     unsafe { libc::kill(pid, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
 
-#[cfg(not(unix))]
+/// Asks Windows whether the process is still running. Treating every other process as gone made one test run's sweep
+/// delete the folders of another run going at the same time, and its explorer tests failed (WF1).
+#[cfg(windows)]
 fn running(pid: i32) -> bool {
-    pid == std::process::id() as i32
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, GetLastError, STILL_ACTIVE};
+    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    let Ok(pid) = u32::try_from(pid) else { return false };
+    // SAFETY: opens the process only to read its exit code; the handle is checked and closed.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            // A process we may not open is still running; one that is gone can't be opened at all.
+            return GetLastError() == ERROR_ACCESS_DENIED;
+        }
+        let mut code = 0u32;
+        let ok = GetExitCodeProcess(handle, &mut code);
+        CloseHandle(handle);
+        ok == 0 || code == STILL_ACTIVE as u32
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn running(_pid: i32) -> bool {
+    true
 }
 
 /// A fresh, empty folder for one test (never the user's files).
