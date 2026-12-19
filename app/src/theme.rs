@@ -198,6 +198,9 @@ pub fn apply(ctx: &egui::Context, chrome: &Chrome) {
     visuals.window_corner_radius = egui::CornerRadius::same(10);
     visuals.menu_corner_radius = egui::CornerRadius::same(8);
     visuals.widgets.noninteractive.fg_stroke.color = chrome.text;
+    // A disabled control is drawn at this opacity over what is behind it: egui's 0.5 left a disabled button's label
+    // at 2.61:1 (light) and 3.73:1 (dark); 0.8 keeps it at least 4.5:1 and still visibly dimmed.
+    visuals.disabled_alpha = DISABLED_ALPHA;
     visuals.window_stroke = egui::Stroke::new(1.0, if chrome.dark { Color32::from_white_alpha(14) } else { Color32::from_black_alpha(26) });
     ctx.set_visuals(visuals);
     // Replace, not add: the first style registered wins, so after a switch to light the dark edges would stay.
@@ -214,8 +217,13 @@ pub fn apply(ctx: &egui::Context, chrome: &Chrome) {
     });
 }
 
+/// How opaque a disabled control is drawn.
+pub const DISABLED_ALPHA: f32 = 0.8;
+
 /// Text fields as the Mac draws them: darker than the window, with a hairline edge that turns the accent colour
-/// while the field has the keyboard. The width stays the same, so nothing shifts on focus.
+/// while the field has the keyboard. The frame keeps its size and the text its place in every state: egui grows a
+/// hovered or focused field by its expansion and takes the stroke width out of the inside, which, with this edge's
+/// width in every state, moved the text a point up and left.
 struct Fields {
     edge: Color32,
     focus: Color32,
@@ -226,8 +234,40 @@ impl egui::theme::StyleProvider<egui::widget_style::TextEditStyle> for Fields {
         let mut style: egui::widget_style::TextEditStyle = egui::theme::StyleProvider::style(&mut egui::theme::DefaultStyle, args);
         if style.atom_layout.frame.fill != Color32::TRANSPARENT {
             let focused = args.state == egui::widget_style::WidgetState::Active;
-            style.atom_layout.frame.stroke = egui::Stroke::new(1.0, if focused { self.focus } else { self.edge });
+            let frame = &mut style.atom_layout.frame;
+            frame.stroke = egui::Stroke::new(1.0, if focused { self.focus } else { self.edge });
+            frame.outer_margin = egui::Margin::ZERO;
+            frame.inner_margin = args.style.spacing.button_padding.into();
         }
         style
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::widget_style::{StyleArgs, TextEditStyle, WidgetState};
+
+    /// A text field's frame and its text sit in the same place resting, hovered and focused (EF1).
+    #[test]
+    fn fields_keep_their_text_still_in_every_state() {
+        let ctx = egui::Context::default();
+        let mut margins = Vec::new();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            for state in [WidgetState::Inactive, WidgetState::Hovered, WidgetState::Active] {
+                let classes = egui::class::Classes::default();
+                let args = StyleArgs { classes: &classes, state, stack: ui.stack(), style: ui.style(), ctx: ui.ctx() };
+                let mut fields = Fields { edge: Color32::GRAY, focus: Color32::BLUE };
+                let style: TextEditStyle = egui::theme::StyleProvider::style(&mut fields, &args);
+                let frame = style.atom_layout.frame;
+                margins.push((state, frame.total_margin(), frame.outer_margin));
+            }
+        });
+        output.textures_delta.clear();
+        let (_, rest, _) = margins[0];
+        for (state, total, outer) in &margins {
+            assert_eq!(*total, rest, "the text moves when the field is {state:?}");
+            assert_eq!(*outer, egui::Margin::ZERO, "the frame grows when the field is {state:?}");
+        }
     }
 }
