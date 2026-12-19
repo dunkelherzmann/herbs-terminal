@@ -205,3 +205,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
   - [x] Linux
   - [x] Windows
+- [x] 2026-12-19 (Linux, *found in the scan after the Mac fix*): **The portable Linux program named my home folder.** Like the Mac one, v1.2.1's and v1.2.24's `herbs-terminal-<version>-linux-x86_64` held `/home/<me>/.cargo/...` paths from panic messages (the Flatpak and Windows files were clean). `linux/scripts/portable.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first). The next release carries it.
+  - [x] Linux
