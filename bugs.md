@@ -211,3 +211,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
   - [x] Linux
   - [x] Windows
+- [x] 2026-12-19 (Mac, *found in the slot waits*): **Linux checks queued for hours on the one Linux worker while the Mac's Linux VM sat idle.** `scripts/check.sh` now takes a Linux slot and runs its Linux check on whichever of the Linux worker and the Mac's Linux VM is free first; a set `HT_LINUX_HOST` pins it to one machine.
+  - [x] Mac
