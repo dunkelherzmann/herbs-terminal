@@ -440,10 +440,16 @@ fn narrow_window_keeps_every_control_and_the_path() {
         harness.run();
         assert!(harness.state().explorer.show_hidden(), "Show Hidden Files didn't show them at {width} points");
     }
-    let dir = temp_dir("narrow-light");
-    let deep = dir.join("Projects").join("terminal").join("sub");
-    std::fs::create_dir_all(&deep).unwrap();
-    let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), false, [605.0, 423.0]);
-    harness.run();
-    picture(&mut harness, "explorer-narrow-605-light.png");
+    // The light look at Linux's default and smallest windows, with File Actions open too.
+    for (width, height) in [(605.0, 423.0), (502.0, 300.0)] {
+        let dir = temp_dir(&format!("narrow-light-{}", width as u32));
+        let deep = dir.join("Projects").join("terminal").join("sub");
+        std::fs::create_dir_all(&deep).unwrap();
+        let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), false, [width, height]);
+        harness.run();
+        picture(&mut harness, &format!("explorer-narrow-{}-light.png", width as u32));
+        harness.get_by_label("File actions").click();
+        harness.run();
+        picture(&mut harness, &format!("explorer-narrow-{}-actions-light.png", width as u32));
+    }
 }
