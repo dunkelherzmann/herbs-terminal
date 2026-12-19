@@ -32,10 +32,10 @@ A box is ticked once the change has shipped. A request that covers several syste
 - [x] 2026-11-28 (Linux, Windows): **Screen readers are told about new output** (feature test Y1, second part): once the screen is still, the lines a command printed go to a polite live region beside the terminal (`terminal.announcement`), without the typed command line. Spec §8 Accessibility.
   - [x] Linux: Y1 works at 989f9f7 (AT-SPI, private KWin session), late output too.
   - [x] Windows: Y1 works at 989f9f7 (UI Automation), late output too; the Mac's too.
-- [ ] 2026-11-28 (Windows): **A typed `ssh` is followed in Windows PowerShell and Command Prompt.** On the Mac the shell integration announces where a typed ssh goes; Windows has none yet (Connect via SSH is followed). Feature tests S3, S8 and S9. Spec §4 Typed ssh. Known broken on Windows in `parity/tests/run.py` (owed to crew piece TS1-windows-typed-ssh).
-  - [ ] Windows
-- [ ] 2026-11-28 (Windows): **The explorer follows a login typed into the terminal,** not only one with a key or the Connect password: a password typed there can't be handed to the explorer's own login, since Windows' ssh shares no connection. Spec §4 On Windows.
-  - [ ] Windows
+- [x] 2026-11-28 (Windows): **A typed `ssh` is followed in Windows PowerShell and Command Prompt.** The tab reads the ssh its shell started and resolves it with `ssh -G`. Feature tests S3, S8 and S9. Spec §4 On Windows.
+  - [x] Windows: S3 (Command Prompt and PowerShell), S8 and S9 work on the PC; S1–S11 run with them.
+- [x] 2026-11-28 (Windows): **The explorer follows a login typed into the terminal,** not only one with a key or the Connect password: a password typed there can't be handed to the explorer's own login, since Windows' ssh shares no connection. Spec §4 On Windows.
+  - [x] Windows: the explorer asks for the password itself (Sign in to user@host); S9 signs in there on the PC.
 - [ ] 2026-11-28 (Windows): **A Recycle Bin place in the explorer's side pane.** Spec §5 Navigating.
   - [ ] Windows
 - [ ] 2026-11-28 (Linux): **The portable version runs on older systems.** It needs glibc 2.44 (Ubuntu 26.10, the system it was built on); a build for older systems needs an older build machine or a container image (the Flatpak runs everywhere). Spec §1.
