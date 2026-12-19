@@ -63,6 +63,53 @@ fn shot(harness: &mut Harness<'static, State>, name: &str) {
     std::fs::write(dir.join(name.replace(".png", ".controls.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
 }
 
+/// The colours drawn for the Password field at `field`: its fill (inside, right of the hint), the window's (the empty
+/// file area under the bar) and the hint's ink (the pixel farthest from the fill in the field's left half).
+#[derive(Debug, Clone, Copy)]
+struct Colours {
+    fill: [u8; 3],
+    window: [u8; 3],
+    hint: [u8; 3],
+}
+
+fn colours(harness: &mut Harness<'static, State>, field: egui::Rect) -> Colours {
+    let image = harness.render().expect("drawing off screen");
+    let ppp = harness.ctx.pixels_per_point();
+    let at = |x: f32, y: f32| {
+        let p = image.get_pixel((x * ppp) as u32, (y * ppp) as u32).0;
+        [p[0], p[1], p[2]]
+    };
+    let fill = at(field.right() - 10.0, field.center().y);
+    let window = at(field.center().x, field.bottom() + 60.0);
+    let mut hint = fill;
+    let (mut x, inner) = (field.left() + 3.0, field.shrink2(egui::vec2(3.0, 4.0)));
+    while x < field.center().x {
+        let mut y = inner.top();
+        while y < inner.bottom() {
+            let ink = at(x, y);
+            if contrast(ink, fill) > contrast(hint, fill) {
+                hint = ink;
+            }
+            y += 0.5;
+        }
+        x += 0.5;
+    }
+    Colours { fill, window, hint }
+}
+
+/// WCAG's contrast ratio of two sRGB colours.
+fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
+    let luminance = |c: [u8; 3]| {
+        let lin = |v: u8| {
+            let v = v as f32 / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+    };
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
 #[test]
 fn a_typed_login_asks_for_the_password_before_showing_files() {
     for dark in [false, true] {
@@ -88,6 +135,7 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         };
         rest(&mut harness);
         shot(&mut harness, &format!("sign-in-{}-{mode}.png", std::env::consts::OS));
+        let resting = colours(&mut harness, field);
         for (control, name) in [("Password", "hover-password"), ("Sign In", "hover-sign-in")] {
             harness.get_by_label(control).hover();
             harness.run_steps(60);
@@ -123,6 +171,19 @@ fn a_typed_login_asks_for_the_password_before_showing_files() {
         let f = harness.get_by_label("Password").rect();
         assert_eq!(f.height(), field.height(), "the field keeps its height");
         shot(&mut harness, &format!("sign-in-{}-{mode}-checking.png", std::env::consts::OS));
+        // While it checks, the field keeps its resting fill at the disabled opacity, so its box stays at least half as
+        // far from the window's colour as at rest (GNOME's disabled entries took the window's colour, about 1.05:1; the
+        // Mac's field is the window's white, its outline marking the box), and the hint stays at least 4.5:1 on it.
+        let checking = colours(&mut harness, f);
+        let apart = |a: [u8; 3], b: [u8; 3]| (0..3).map(|i| (a[i] as i32 - b[i] as i32).abs()).sum::<i32>();
+        println!("{mode}: resting {resting:?}, checking {checking:?}, hint {:.2}:1", contrast(checking.hint, checking.fill));
+        assert!(
+            2 * apart(checking.fill, checking.window) >= apart(resting.fill, resting.window)
+                && (resting.fill == resting.window || checking.fill != checking.window),
+            "the checking field's fill {:?} nearly matches the window's {:?} ({mode}; at rest {:?})",
+            checking.fill, checking.window, resting.fill
+        );
+        assert!(contrast(checking.hint, checking.fill) >= 4.5, "the checking field's hint {:?} is {:.2}:1 on its fill {:?} ({mode})", checking.hint, contrast(checking.hint, checking.fill), checking.fill);
         harness.state_mut().explorer.wait_idle();
         harness.run();
         // The pointer leaves Sign In, as a person's would once they look at the message.
