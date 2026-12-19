@@ -1,2 +1,0 @@
-- [x] 2026-12-19 (Linux, *found in review*: the Designer, EF2's Sign in bar pictures): **While Sign In checked, the Password field nearly disappeared on Linux.** GNOME's disabled field took the window's colour (about 1.05:1), so its box was hard to see. It now keeps its own resting grey at the disabled opacity, as libadwaita's disabled entries do, and its hint stays at least 4.5:1 on it. <!-- humanize: ok -->
-  - [x] Linux
