@@ -2444,17 +2444,22 @@ impl Explorer {
             let row = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * ui.spacing().button_padding.y + 4.0;
             let button = 76.0;
             // egui draws a text edit's hint in the theme's weak text colour, whatever colour the hint is given; in
-            // light mode that grey is under 4.5:1 on the field.
-            if !ui.visuals().dark_mode {
-                ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66));
+            // light mode that grey is under 4.5:1 on the field. While it checks, the field is disabled and drawn at
+            // the theme's disabled opacity, so its hint starts further from the field's colour to stay at 4.5:1.
+            let dark = ui.visuals().dark_mode;
+            match (dark, prompt.checking) {
+                (false, false) => ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x66)),
+                (false, true) => ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0x46)),
+                (true, true) => ui.visuals_mut().weak_text_color = Some(Color32::from_gray(0xBE)),
+                (true, false) => {}
             }
-            let field = ui.add(
+            let field = ui.add_enabled(
+                !prompt.checking,
                 egui::TextEdit::singleline(&mut prompt.password)
                     .password(true)
                     .hint_text("Password")
                     .min_size(vec2(0.0, row))
-                    .desired_width(width - button - 8.0)
-                    .interactive(!prompt.checking),
+                    .desired_width(width - button - 8.0),
             );
             field.widget_info(|| egui::WidgetInfo::labeled(egui::Role::PasswordInput, true, "Password"));
             let field = field.on_hover_text(format!("Your password on {label}. It's kept in memory only while the tab is connected."));

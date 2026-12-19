@@ -221,9 +221,9 @@ pub fn apply(ctx: &egui::Context, chrome: &Chrome) {
 pub const DISABLED_ALPHA: f32 = 0.8;
 
 /// Text fields as the Mac draws them: darker than the window, with a hairline edge that turns the accent colour
-/// while the field has the keyboard. The frame keeps its size and the text its place in every state: egui grows a
-/// hovered or focused field by its expansion and takes the stroke width out of the inside, which, with this edge's
-/// width in every state, moved the text a point up and left.
+/// while the field has the keyboard. The frame keeps its size and the text its place in every state: egui takes a
+/// hovered or focused field's own stroke width out of its inside, which, with this edge's width in every state, moved
+/// the text a point up and left.
 struct Fields {
     edge: Color32,
     focus: Color32,
