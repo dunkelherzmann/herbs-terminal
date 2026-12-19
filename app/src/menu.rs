@@ -187,8 +187,13 @@ pub fn show_scrolling(ui: &mut egui::Ui, items: &[MenuItem]) -> Option<Command> 
     if height <= room {
         return show(ui, items);
     }
-    // A fixed height: the window moves the menu up until it fits. As on the Mac, an arrow at a cut edge shows that
-    // more items are that way, and pointing at it scrolls the menu.
+    // A fixed height: the window moves the menu up until it fits.
+    scrolling(ui, room, |ui| show(ui, items))
+}
+
+/// Draws a menu's `contents` in at most `room` points of height. As on the Mac, an arrow at a cut edge shows that
+/// more items are that way, and pointing at it scrolls the menu.
+pub fn scrolling<R>(ui: &mut egui::Ui, room: f32, contents: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let key = ui.scope_id().with("menu-scroll-to");
     let mut area = egui::ScrollArea::vertical()
         .min_scrolled_height(room)
@@ -197,7 +202,7 @@ pub fn show_scrolling(ui: &mut egui::Ui, items: &[MenuItem]) -> Option<Command> 
     if let Some(offset) = ui.data_mut(|d| d.remove_temp::<f32>(key)) {
         area = area.vertical_scroll_offset(offset);
     }
-    let out = area.show(ui, |ui| show(ui, items));
+    let out = area.show(ui, contents);
     let view = out.inner_rect;
     let offset = out.state.clamped_offset().y;
     let most = (out.content_size.y - view.height()).max(0.0);

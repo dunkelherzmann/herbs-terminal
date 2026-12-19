@@ -454,7 +454,7 @@ pub struct Explorer {
     location: Option<String>,
     focus_location: bool,
     /// The path's segments as last drawn: name, folder and place on screen (the test bridge clicks them).
-    crumbs_drawn: std::cell::RefCell<Vec<(String, String, Rect)>>,
+    crumbs_drawn: std::cell::RefCell<Vec<(String, String, Rect, String)>>,
     /// Where "Open with Administrator Mode…" was last drawn, while a folder can't be listed (for the test bridge).
     admin_offer_drawn: Option<Rect>,
     clear_drawn: Option<Rect>,
@@ -844,8 +844,8 @@ impl Explorer {
             "loading": self.loading,
             "editingLocation": self.location.is_some(),
             "adminOffer": self.admin_offer_drawn.filter(|_| self.error.is_some()).map(|r| [r.min.x, r.min.y, r.width(), r.height()]),
-            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r)| {
-                serde_json::json!({"name": name, "path": path, "rect": [r.min.x, r.min.y, r.width(), r.height()]})
+            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown)| {
+                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()]})
             }).collect::<Vec<_>>(),
             // The bridge's words: running, completed, cancelled, or "failed: why".
             "transfers": self.transfers.iter().map(|t| {
@@ -2083,14 +2083,12 @@ impl Explorer {
         );
         // Always below its button, scrolling when the window is too short for every entry (Linux's smallest window
         // is 502 by 300 points), so the menu never covers the button that opened it.
-        let below = (ui.ctx().content_rect().bottom() - menu.rect.bottom() - 16.0).max(80.0);
+        let below = (ui.ctx().content_rect().bottom() - menu.rect.bottom() - 24.0).max(80.0);
         egui::Popup::menu(&menu).align(egui::RectAlign::BOTTOM_END).align_alternatives(&[]).show(|ui| {
             ui.set_min_width(220.0);
-            egui::ScrollArea::vertical().max_height(below).show(ui, |ui| {
-                if let Some(act) = self.actions_menu(ui, &moved) {
-                    acts.push(act);
-                }
-            });
+            if let Some(act) = crate::menu::scrolling(ui, below, |ui| self.actions_menu(ui, &moved)) {
+                acts.push(act);
+            }
         });
         for act in acts {
             self.perform(act, shared);
@@ -2185,11 +2183,15 @@ impl Explorer {
             })
             .collect();
         let fold_galley = painter.layout_no_wrap("…".into(), FontId::proportional(13.0), chrome.text);
+        // Whole letters and "…" in `keep` points, never fewer than the first letter (`keep` below the floor cuts the
+        // current folder only, as a last resort).
         let shorten = |index: usize, keep: f32| {
             let (name, path) = &segments[index];
-            let mut job = egui::text::LayoutJob::single_section(name.clone(), egui::TextFormat::simple(font_of(path), chrome.text));
-            job.wrap = egui::text::TextWrapping { max_width: keep + 0.5, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-            painter.layout_job(job)
+            let mut text = elide_end(ui, name, font_of(path), keep);
+            if text == "…" && keep >= floor[index] {
+                text = name.chars().take(1).collect::<String>() + "…";
+            }
+            painter.layout_no_wrap(text, font_of(path), chrome.text)
         };
         const CHEVRON: f32 = 12.0;
         // The `/` root reads as the start of the path, so no chevron follows it; anything else is followed by one.
@@ -2279,7 +2281,7 @@ impl Explorer {
                 continue;
             };
             let (name, path) = &segments[index];
-            drawn.push((name.clone(), path.clone(), segment));
+            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string()));
             let response = ui.interact(segment, self.id.with(("crumb", index)), Sense::click());
             let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
             painter.rect_filled(segment, 4.0, fill);

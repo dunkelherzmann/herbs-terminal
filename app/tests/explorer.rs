@@ -376,7 +376,12 @@ fn light_look() {
 fn narrow_window_keeps_every_control_and_the_path() {
     let parent = "terminal";
     // 605: Linux's default window; 502 by 300: Linux's smallest; then this system's own smallest.
-    for (width, height) in [(605.0, 423.0), (502.0, 300.0), (herbs_terminal::titlebar::min_window_width(), 423.0)] {
+    let smallest = herbs_terminal::titlebar::min_window_width();
+    let mut sizes = vec![(605.0, 423.0), (502.0, 300.0)];
+    if smallest != 502.0 && smallest != 605.0 {
+        sizes.push((smallest, 423.0));
+    }
+    for (width, height) in sizes {
         let dir = temp_dir(&format!("narrow-{}", width as u32));
         let deep = dir.join("Projects").join("terminal").join("sub");
         std::fs::create_dir_all(&deep).unwrap();
@@ -388,6 +393,8 @@ fn narrow_window_keeps_every_control_and_the_path() {
         for crumb in &crumbs {
             let r: Vec<f32> = crumb["rect"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
             assert!(r[0] >= 0.0 && r[0] + r[2] <= width && r[2] >= 18.0, "{} drawn at {r:?} in a window {width} points wide", crumb["name"]);
+            let shown = crumb["shown"].as_str().unwrap();
+            assert!(shown != "…" && !shown.is_empty(), "{} shows as {shown:?} at {width} points: at least its first letter shows", crumb["name"]);
         }
         let all = deep.components().count();
         if crumbs.len() < all {
@@ -408,6 +415,19 @@ fn narrow_window_keeps_every_control_and_the_path() {
         let crumb = harness.query_by_label(parent).unwrap_or_else(|| panic!("no {parent} segment at {width} points: {crumbs:?}")).rect();
         assert!(crumb.width() >= 12.0 && crumb.left() >= 0.0 && crumb.right() <= width, "{parent}'s segment at {crumb:?} at {width} points");
         picture(&mut harness, &format!("explorer-narrow-{}.png", width as u32));
+        if width == 605.0 {
+            // The hover texts: the folded folders' list, and a shortened folder's full path.
+            for (label, name) in [("Earlier folders", "folded"), (parent, "crumb")] {
+                harness.get_by_label(label).hover();
+                for _ in 0..40 {
+                    harness.step();
+                }
+                harness.run();
+                picture(&mut harness, &format!("explorer-narrow-605-hover-{name}.png"));
+                harness.hover_at(egui::pos2(width / 2.0, 300.0));
+                harness.run();
+            }
+        }
         // What the toolbar has no room for is in File Actions.
         harness.get_by_label("File actions").click();
         harness.run();
