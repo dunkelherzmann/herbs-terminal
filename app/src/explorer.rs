@@ -3136,22 +3136,23 @@ fn place_row(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, name: &str, path: &
 /// The least gap between a hover text and the window's sides: the side pane's inset.
 const HOVER_INSET: f32 = 8.0;
 
-/// `add_contents` as `response`'s hover text, below it and kept `HOVER_INSET` points in from the window's sides. egui's
-/// own hover text stops only at the window's edge, so a side pane row's, which starts at that edge, sat 1 point from it
-/// (HI1b).
+/// `add_contents` as `response`'s hover text, kept `HOVER_INSET` points in from the window's four edges: below the
+/// control, or above it when only there it keeps that inset. egui's own hover text stops only at the window's edge, so
+/// a side pane row's, which starts at that edge, sat 1 point from it (HI1b).
 fn inset_hover_ui(response: egui::Response, add_contents: impl FnOnce(&mut egui::Ui)) -> egui::Response {
     let ctx = response.ctx.clone();
-    let room = ctx.content_rect().shrink2(vec2(HOVER_INSET, 0.0));
-    // Last frame's width of this hover text (none on its first, unseen sizing frame).
-    let width = egui::AreaState::load(&ctx, egui::Tooltip::next_tooltip_id(&ctx, response.id)).and_then(|s| s.size).map_or(0.0, |s| s.x);
+    let room = ctx.content_rect().shrink(HOVER_INSET);
+    // Last frame's size of this hover text (none on its first, unseen sizing frame).
+    let size = egui::AreaState::load(&ctx, egui::Tooltip::next_tooltip_id(&ctx, response.id)).and_then(|s| s.size).unwrap_or(Vec2::ZERO);
     let anchor = response.interact_rect;
-    let left = anchor.left().min(room.right() - width).max(room.left());
+    let left = anchor.left().min(room.right() - size.x).max(room.left());
+    // egui's gap between a hover text and its control.
+    let gap = 4.0;
+    let below = anchor.bottom() + gap + size.y <= room.bottom();
+    let above = anchor.top() - gap - size.y >= room.top();
+    let align = if below || !above { egui::RectAlign::BOTTOM_START } else { egui::RectAlign::TOP_START };
     let mut tip = egui::Tooltip::for_enabled(&response);
-    tip.popup = tip
-        .popup
-        .anchor(anchor.translate(vec2(left - anchor.left(), 0.0)))
-        .align(egui::RectAlign::BOTTOM_START)
-        .align_alternatives(&[egui::RectAlign::TOP_START]);
+    tip.popup = tip.popup.anchor(anchor.translate(vec2(left - anchor.left(), 0.0))).align(align).align_alternatives(&[]);
     tip.show(add_contents);
     response
 }
