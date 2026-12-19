@@ -230,8 +230,12 @@ pub fn listen(session: &Session, heard: &mut Heard, listening: bool, pass: u64, 
         return None;
     }
     let text = new_lines(&heard.said, &done, heard.typed.as_deref()).join("\n");
+    // While only the cursor's line changed (a command being typed, or edited after a pause), the prompt seen before
+    // typing stays the one to look for.
+    if done != heard.said || heard.typed.is_none() {
+        heard.typed = Some(input);
+    }
     heard.said = done;
-    heard.typed = Some(input);
     let text = text.trim_matches('\n');
     if !text.trim().is_empty() {
         heard.announcement = text.to_string();
