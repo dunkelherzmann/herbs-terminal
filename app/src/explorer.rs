@@ -2440,7 +2440,9 @@ impl Explorer {
         }
         panel.horizontal(|ui| {
             // One height for the field and Sign In in every state, so the row neither jumps on hover nor misaligns.
-            let (button, row) = (76.0, 24.0);
+            // egui's frame differs by up to 2 pt between states; this leaves room for the tallest, from the font in use.
+            let row = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * ui.spacing().button_padding.y + 4.0;
+            let button = 76.0;
             // egui draws a text edit's hint in the theme's weak text colour, whatever colour the hint is given; in
             // light mode that grey is under 4.5:1 on the field.
             if !ui.visuals().dark_mode {
