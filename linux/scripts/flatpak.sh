@@ -3,7 +3,7 @@
 # dist/Herbs-Terminal-<version>-linux-<arch>.flatpak. With --install it also installs the bundle for this user,
 # unless a copy of the Flatpak is running.
 #
-# Needs flatpak with the Flathub remote; the first run installs flatpak-builder (org.flatpak.Builder), the GNOME 49
+# Needs flatpak with the Flathub remote; the first run installs flatpak-builder (org.flatpak.Builder), the GNOME 51
 # SDK and its Rust extension for this user. The crates are vendored into linux/vendor first (cargo vendor, with the
 # network), so flatpak-builder's own build runs offline.
 # Usage: linux/scripts/flatpak.sh [--install]

@@ -167,7 +167,7 @@ flatpak install --user Herbs-Terminal-<version>-linux-x86_64.flatpak
 flatpak run org.herbsterminal.app
 ```
 
-This also installs the GNOME 49 runtime from Flathub if you don't have it yet. To use it without installing, download `herbs-terminal-<version>-linux-x86_64` and make it executable (`chmod +x`). That file needs a recent system (glibc 2.44, as in Ubuntu 26.10), so use the Flatpak on older ones.
+This also installs the GNOME 51 runtime from Flathub if you don't have it yet. To use it without installing, download `herbs-terminal-<version>-linux-x86_64` and make it executable (`chmod +x`). That file needs a recent system (glibc 2.44, as in Ubuntu 26.10), so use the Flatpak on older ones.
 
 ### Windows
 
@@ -203,7 +203,7 @@ cd herbs-terminal
 ```
 
 - **macOS:** `xcode-select --install` once, then `macos/scripts/build.sh --install`. An app built on your own Mac opens without a warning.
-- **Linux:** `sh linux/scripts/flatpak.sh --install`, which fetches the Flatpak builder and the GNOME 49 SDK if they're missing. `sh linux/scripts/portable.sh` makes the single file.
+- **Linux:** `sh linux/scripts/flatpak.sh --install`, which fetches the Flatpak builder and the GNOME 51 SDK if they're missing. `sh linux/scripts/portable.sh` makes the single file.
 - **Windows:** the Visual Studio Build Tools (C++) and [Inno Setup 6](https://jrsoftware.org/isinfo.php), then:
 
   ```powershell
