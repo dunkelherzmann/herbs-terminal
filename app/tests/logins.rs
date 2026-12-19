@@ -314,8 +314,8 @@ fn the_first_use_question_fits_a_narrow_window() {
 }
 
 /// Windows' test GPU device makes many renderers at once, as the tests here do when they run side by side: making
-/// them together freed a shared shader under another one and aborted the whole binary (heap corruption, or a null
-/// COM reference in windows-core), in 2 of 3 runs of 640 renderers from 16 threads.
+/// them together can free a shared shader under another one and abort the whole binary: 640 renderers from 16
+/// threads did in 2 of 3 runs before `common::gpu()` made them one at a time. These 128 are a smaller guard.
 #[cfg(windows)]
 #[test]
 fn renderers_made_side_by_side_all_build() {
