@@ -195,3 +195,5 @@ Items marked *found in testing* were found while testing other work, not reporte
   - [x] Mac
 - [ ] 2026-12-19 (Linux): **Installing the Flatpak warned that the GNOME 49 runtime is end-of-life** (since 2026-10-18). The Flatpak now uses GNOME 51, the newest runtime on Flathub.
   - [ ] Linux
+- [x] 2026-12-19 (Mac, *found in the scan after Contacts Optimizer 0.3.0*): **The Mac program named my home folder.** Panic messages keep the source files' paths, so v1.2.1's herbs-terminal held `/Users/<me>/...` paths. `macos/scripts/build.sh` now remaps the toolchain's and the checkout's paths and stops when the program still names the home folder (failed first).
+  - [x] Mac
