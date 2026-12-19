@@ -3603,6 +3603,13 @@ fn track_connection(tab: &mut Tab, wake: Arc<dyn Fn() + Send + Sync>) {
     let tracker = tab.ssh.as_mut().unwrap();
     if running_ssh {
         tracker.seen_ssh = true;
+        // An ssh the tab already follows (Connect's, or a typed one) is never followed a second time as typed, even
+        // if the tab has gone back to this computer while it still runs.
+        #[cfg(windows)]
+        if let Some((pid, _)) = foreground
+            && let Ok(mut typed) = TYPED_SSH.lock() {
+                typed.insert(shell_pid, (pid, Some(None)));
+            }
     }
     let mut ended = false;
     match tracker.poll() {
