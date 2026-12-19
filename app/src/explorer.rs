@@ -845,8 +845,8 @@ impl Explorer {
             "loading": self.loading,
             "editingLocation": self.location.is_some(),
             "adminOffer": self.admin_offer_drawn.filter(|_| self.error.is_some()).map(|r| [r.min.x, r.min.y, r.width(), r.height()]),
-            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown, ink)| {
-                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()]})
+            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown, ink, cap)| {
+                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()], "cap": [cap.min.x, cap.min.y, cap.width(), cap.height()]})
             }).collect::<Vec<_>>(),
             // The bridge's words: running, completed, cancelled, or "failed: why".
             "transfers": self.transfers.iter().map(|t| {
@@ -2266,6 +2266,16 @@ impl Explorer {
             painter.line_segment([c + vec2(1.75, 0.0), c + vec2(-1.75, 5.75)], stroke);
             *x += CHEVRON;
         };
+        // Where a name's text goes in its button: its capital letters' height centred, so every name sits on one
+        // baseline, centred on its letters rather than on the font's line (whose room below the baseline differs by
+        // system font). Returns the text's place and where a capital's ink sits there.
+        let place = |segment: Rect, font: FontId| {
+            let cap = ink(&painter.layout_no_wrap("H".into(), font, chrome.text));
+            let ppp = ui.ctx().pixels_per_point();
+            let y = ((segment.center().y - cap.center().y) * ppp).round() / ppp;
+            let pos = pos2(segment.left() + 4.0, y);
+            (pos, cap.translate(pos.to_vec2()))
+        };
         let mut items: Vec<(Option<usize>, std::sync::Arc<egui::Galley>)> = Vec::new();
         if folded > 0 {
             items.push((None, fold_galley.clone()));
@@ -2285,7 +2295,7 @@ impl Explorer {
                 let response = ui.interact(segment, self.id.with("crumbs-folded"), Sense::click());
                 let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
                 painter.rect_filled(segment, 4.0, fill);
-                painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
+                painter.galley(place(segment, FontId::proportional(13.0)).0, galley, chrome.text);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
                 let list = segments[..folded].iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\n");
                 let response = response.on_hover_text(format!("{list}\n\nClick to open one of these folders."));
@@ -2300,8 +2310,8 @@ impl Explorer {
                 continue;
             };
             let (name, path) = &segments[index];
-            let text_pos = pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0);
-            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string(), ink(&galley).translate(text_pos.to_vec2())));
+            let (text_pos, cap) = place(segment, font_of(path));
+            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string(), ink(&galley).translate(text_pos.to_vec2()), cap));
             let response = ui.interact(segment, self.id.with(("crumb", index)), Sense::click());
             let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
             painter.rect_filled(segment, 4.0, fill);
@@ -2936,8 +2946,8 @@ fn elide_end(ui: &egui::Ui, text: &str, font: FontId, width: f32) -> String {
     "…".into()
 }
 
-/// A path folder as last drawn: name, folder, button, the text shown and its letters' ink.
-type Crumb = (String, String, Rect, String, Rect);
+/// A path folder as last drawn: name, folder, button, the text shown, its letters' ink and a capital's ink there.
+type Crumb = (String, String, Rect, String, Rect, Rect);
 
 /// A path for a hover text `room` points wide, broken into lines after its separators, so a long path wraps between
 /// folder names rather than inside one (egui would break at a "-" or "." first).

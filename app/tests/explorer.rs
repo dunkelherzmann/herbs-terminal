@@ -392,9 +392,30 @@ fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
     let ppp = harness.ctx.pixels_per_point() as f64;
     walk(egui_kittest::kittest::NodeT::accesskit_node(&harness.root()), ppp, &mut controls);
     let crumbs = harness.state_mut().explorer.bridge_state()["crumbs"].clone();
+    centred_on_letters(&crumbs, name);
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/pictures");
     let json = serde_json::json!({"controls": controls, "crumbs": crumbs});
     std::fs::write(dir.join(format!("{name}.controls.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
+}
+
+/// Each folder name sits on its letters in its button: a capital's height is centred (to the half pixel), every name
+/// shares one baseline, and a name with nothing below the baseline has as much room above its letters as below, give
+/// or take an ascender's overshoot of the capitals (0.75 point).
+fn centred_on_letters(crumbs: &serde_json::Value, picture: &str) {
+    let rect = |c: &serde_json::Value, key: &str| -> Vec<f32> { c[key].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect() };
+    let mut baselines = Vec::new();
+    for crumb in crumbs.as_array().unwrap() {
+        let (button, ink, cap) = (rect(crumb, "rect"), rect(crumb, "ink"), rect(crumb, "cap"));
+        let shown = crumb["shown"].as_str().unwrap();
+        let (above, below) = (cap[1] - button[1], button[1] + button[3] - cap[1] - cap[3]);
+        assert!((above - below).abs() <= 0.5, "{shown:?}'s capitals sit {above} below its button's top and {below} above its bottom in {picture}");
+        baselines.push(cap[1] + cap[3]);
+        if !shown.contains(['g', 'j', 'p', 'q', 'y', ',', ';', '_']) {
+            let (above, below) = (ink[1] - button[1], button[1] + button[3] - ink[1] - ink[3]);
+            assert!((above - below).abs() <= 0.75, "{shown:?}'s letters sit {above} below its button's top and {below} above its bottom in {picture}");
+        }
+    }
+    assert!(baselines.windows(2).all(|b| (b[0] - b[1]).abs() < 0.01), "the path's names sit on different baselines in {picture}: {baselines:?}");
 }
 
 /// A narrow window (Linux opens at 80 x 24, 605 points wide, and the window can be made narrower still) keeps every
