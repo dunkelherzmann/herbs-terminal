@@ -381,6 +381,9 @@ fn light_look() {
 
 /// Saves NAME.png and, beside it, NAME.controls.json: every named control's place in points and, for the path's
 /// folders, where their text's ink sits, so the spacing in the picture can be measured.
+/// The least gap between a hover text's frame and the window's edges: the side pane's inset (HI1b).
+const EDGE: f32 = 8.0;
+
 fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
     picture(harness, &format!("{name}.png"));
     fn walk(node: egui_kittest::kittest::AccessKitNode<'_>, ppp: f64, out: &mut Vec<serde_json::Value>) {
@@ -517,7 +520,8 @@ fn narrow_window_keeps_every_control_and_the_path() {
                 let shown = tip.rect();
                 // Its frame too: the text plus the hover frame's margin.
                 let margin = harness.ctx.global_style().spacing.menu_margin;
-                assert!(shown.left() - margin.left as f32 >= 0.0 && shown.right() + margin.right as f32 <= width, "{label}'s hover text at {shown:?} runs out of a window {width} points wide");
+                // Its frame keeps the side pane's inset from the window's edges (HI1b).
+                assert!(shown.left() - margin.left as f32 >= EDGE - 0.5 && shown.right() + margin.right as f32 <= width - EDGE + 0.5, "{label}'s hover text at {shown:?} comes within {EDGE} points of a window {width} points wide");
                 let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
                 let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
                 // Each line, blank ones too, is exactly one row of the hover text's font (none wraps again), and a long
@@ -672,7 +676,8 @@ fn long_device_name_reads_whole_in_its_hover_text() {
         let tip = harness.get_by_label_contains(&start);
         let shown = tip.rect();
         let margin = harness.ctx.global_style().spacing.menu_margin;
-        assert!(shown.left() - margin.left as f32 >= 0.0 && shown.right() + margin.right as f32 <= width, "the drive's hover text at {shown:?} runs out of a window {width} points wide");
+        // Its frame keeps the side pane's inset from the window's edges, not the row's left edge at the window's (HI1b).
+        assert!(shown.left() - margin.left as f32 >= EDGE - 0.5 && shown.right() + margin.right as f32 <= width - EDGE + 0.5, "the drive's hover text at {shown:?} comes within {EDGE} points of a window {width} points wide");
         let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
         let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
         let lines: Vec<&str> = text.lines().collect();

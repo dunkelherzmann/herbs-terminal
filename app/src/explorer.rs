@@ -2425,12 +2425,12 @@ impl Explorer {
             painter.galley(text_pos, galley, chrome.text);
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
             let hint = |ui: &mut egui::Ui| {
-                let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 16.0).min(ui.style().spacing.tooltip_width);
+                let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 2.0 * HOVER_INSET).min(ui.style().spacing.tooltip_width);
                 ui.set_max_width(room);
                 let text = format!("{}\n\nClick to open this folder.", path_lines(ui, path, room));
                 ui.label(text);
             };
-            if response.on_hover_ui(hint).clicked() {
+            if inset_hover_ui(response, hint).clicked() {
                 chosen = Some(path.clone());
             }
         }
@@ -3126,11 +3126,34 @@ fn place_row(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, name: &str, path: &
     // The full name, then the path broken after its separators, as the path's folders have it; screen readers get it
     // unbroken.
     describe(&response, &format!("{name}\nOpen {path}"));
-    response.on_hover_ui(|ui| {
-        let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 16.0).min(ui.style().spacing.tooltip_width);
+    inset_hover_ui(response, |ui| {
+        let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 2.0 * HOVER_INSET).min(ui.style().spacing.tooltip_width);
         ui.set_max_width(room);
         ui.label(format!("{name}\n{}", path_lines(ui, &format!("Open {path}"), room)));
     })
+}
+
+/// The least gap between a hover text and the window's sides: the side pane's inset.
+const HOVER_INSET: f32 = 8.0;
+
+/// `add_contents` as `response`'s hover text, below it and kept `HOVER_INSET` points in from the window's sides. egui's
+/// own hover text stops only at the window's edge, so a side pane row's, which starts at that edge, sat 1 point from it
+/// (HI1b).
+fn inset_hover_ui(response: egui::Response, add_contents: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    let ctx = response.ctx.clone();
+    let room = ctx.content_rect().shrink2(vec2(HOVER_INSET, 0.0));
+    // Last frame's width of this hover text (none on its first, unseen sizing frame).
+    let width = egui::AreaState::load(&ctx, egui::Tooltip::next_tooltip_id(&ctx, response.id)).and_then(|s| s.size).map_or(0.0, |s| s.x);
+    let anchor = response.interact_rect;
+    let left = anchor.left().min(room.right() - width).max(room.left());
+    let mut tip = egui::Tooltip::for_enabled(&response);
+    tip.popup = tip
+        .popup
+        .anchor(anchor.translate(vec2(left - anchor.left(), 0.0)))
+        .align(egui::RectAlign::BOTTOM_START)
+        .align_alternatives(&[egui::RectAlign::TOP_START]);
+    tip.show(add_contents);
+    response
 }
 
 /// The hover text as the control's accessible description, as egui's own `on_hover_text` sets it (a hover text placed
