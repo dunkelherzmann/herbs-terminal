@@ -455,7 +455,7 @@ pub struct Explorer {
     focus_location: bool,
     /// The path's segments as last drawn: name, folder, place on screen (the test bridge clicks them), the text shown
     /// and where its letters' ink sits (so a test can measure the text's place in its button).
-    crumbs_drawn: std::cell::RefCell<Vec<(String, String, Rect, String, Rect)>>,
+    crumbs_drawn: std::cell::RefCell<Vec<Crumb>>,
     /// Where "Open with Administrator Mode…" was last drawn, while a folder can't be listed (for the test bridge).
     admin_offer_drawn: Option<Rect>,
     clear_drawn: Option<Rect>,
@@ -2936,8 +2936,9 @@ fn elide_end(ui: &egui::Ui, text: &str, font: FontId, width: f32) -> String {
     "…".into()
 }
 
-/// A rounded, filled navigation button with an icon, for the location bar.
-#[expect(clippy::too_many_arguments, reason = "a drawing helper: each argument is one visible property")]
+/// A path folder as last drawn: name, folder, button, the text shown and its letters' ink.
+type Crumb = (String, String, Rect, String, Rect);
+
 /// A path for a hover text `room` points wide, broken into lines after its separators, so a long path wraps between
 /// folder names rather than inside one (egui would break at a "-" or "." first).
 fn path_lines(ui: &egui::Ui, path: &str, room: f32) -> String {
@@ -2969,6 +2970,8 @@ fn ink(galley: &egui::Galley) -> Rect {
     ink
 }
 
+/// A rounded, filled navigation button with an icon, for the location bar.
+#[expect(clippy::too_many_arguments, reason = "a drawing helper: each argument is one visible property")]
 fn nav_button(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, label: &str, hint: &str, width: f32, enabled: bool, on: Option<bool>, tint: Option<Color32>) -> egui::Response {
     let hint = &crate::commands::keys(hint);
     let (rect, response) = ui.allocate_exact_size(vec2(width, 24.0), if enabled { Sense::click() } else { Sense::hover() });
