@@ -50,10 +50,15 @@ fn harness(dir: &Path, explorer: Explorer, dark: bool) -> Harness<'static, State
 }
 
 fn sized(dir: &Path, explorer: Explorer, dark: bool, size: [f32; 2]) -> Harness<'static, State> {
+    sized_at(dir, explorer, dark, size, 2.0)
+}
+
+/// `sized` at a given scale: 2 is a Retina Mac's, 1 the 100% scale Linux and Windows often run at.
+fn sized_at(dir: &Path, explorer: Explorer, dark: bool, size: [f32; 2], ppp: f32) -> Harness<'static, State> {
     let state = State { shared: shared_in(dir), explorer, actions: Vec::new(), dark };
     let mut harness = Harness::builder()
         .with_size(size)
-        .with_pixels_per_point(2.0)
+        .with_pixels_per_point(ppp)
         .with_step_dt(1.0 / 60.0)
         .renderer(common::gpu())
         .build_ui_state(
@@ -393,37 +398,39 @@ fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
     walk(egui_kittest::kittest::NodeT::accesskit_node(&harness.root()), ppp, &mut controls);
     let state = harness.state_mut().explorer.bridge_state();
     let crumbs = state["crumbs"].clone();
-    centred_on_letters(&crumbs, name);
+    centred_on_letters(&crumbs, name, ppp as f32);
     // The folded folders' "…" has no capitals to line up with: its dots are centred in their button.
     if let Some(fold) = state["fold"].as_object() {
         let rect = |key: &str| -> Vec<f32> { fold[key].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect() };
         let (button, dots) = (rect("rect"), rect("ink"));
         let (above, below) = (dots[1] - button[1], button[1] + button[3] - dots[1] - dots[3]);
-        assert!((above - below).abs() <= 0.5, "the \"…\" button's dots sit {above} below its top and {below} above its bottom in {name}");
+        assert!((above - below).abs() <= 1.0 / ppp as f32, "the \"…\" button's dots sit {above} below its top and {below} above its bottom in {name}");
     }
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/pictures");
     let json = serde_json::json!({"controls": controls, "crumbs": crumbs});
     std::fs::write(dir.join(format!("{name}.controls.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
 }
 
-/// Each folder name sits on its letters in its button: a capital's height is centred (to the half pixel), every name
-/// shares one baseline, and a whole name with a tall letter and nothing below the baseline has as much room above
-/// its letters as below, give or take an ascender's overshoot of the capitals (0.75 point).
-fn centred_on_letters(crumbs: &serde_json::Value, picture: &str) {
+/// Each folder name sits on its letters in its button: a capital's height is centred (to one pixel: half a point at
+/// 2x, a point at 1x), every name shares one baseline, and a whole name with a tall letter and nothing below the
+/// baseline has as much room above its letters as below, give or take an ascender's overshoot of the capitals (a
+/// quarter point) and one pixel.
+fn centred_on_letters(crumbs: &serde_json::Value, picture: &str, ppp: f32) {
+    let pixel = 1.0 / ppp;
     let rect = |c: &serde_json::Value, key: &str| -> Vec<f32> { c[key].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect() };
     let mut baselines = Vec::new();
     for crumb in crumbs.as_array().unwrap() {
         let (button, ink, cap) = (rect(crumb, "rect"), rect(crumb, "ink"), rect(crumb, "cap"));
         let shown = crumb["shown"].as_str().unwrap();
         let (above, below) = (cap[1] - button[1], button[1] + button[3] - cap[1] - cap[3]);
-        assert!((above - below).abs() <= 0.5, "{shown:?}'s capitals sit {above} below its button's top and {below} above its bottom in {picture}");
+        assert!((above - below).abs() <= pixel, "{shown:?}'s capitals sit {above} below its button's top and {below} above its bottom in {picture}");
         baselines.push(cap[1] + cap[3]);
         // A name of short letters ("src") has no ink up at the capitals' height, and a shortened one's "…" can dip
         // below the baseline (Linux's font), so only the capitals and the shared baseline hold for those.
         let tall = shown.chars().any(|c| c.is_uppercase() || c.is_ascii_digit() || "bdfhkl".contains(c));
         if tall && !shown.contains(['g', 'j', 'p', 'q', 'y', ',', ';', '_', '…']) {
             let (above, below) = (ink[1] - button[1], button[1] + button[3] - ink[1] - ink[3]);
-            assert!((above - below).abs() <= 0.75, "{shown:?}'s letters sit {above} below its button's top and {below} above its bottom in {picture}");
+            assert!((above - below).abs() <= 0.25 + pixel, "{shown:?}'s letters sit {above} below its button's top and {below} above its bottom in {picture}");
         }
     }
     assert!(baselines.windows(2).all(|b| (b[0] - b[1]).abs() < 0.01), "the path's names sit on different baselines in {picture}: {baselines:?}");
@@ -598,6 +605,26 @@ fn narrow_window_keeps_every_control_and_the_path() {
         harness.get_by_label("File actions").click();
         harness.run();
         narrow_picture(&mut harness, &format!("explorer-narrow-{}-actions-light", width as u32));
+    }
+}
+
+/// At 100% scale (Linux and Windows often run at it) a half-point offset becomes a whole pixel: the path at Linux's
+/// default and smallest windows, dark and light, folded and not, keeps its capitals centred, one baseline and the
+/// "…" button's dots centred, each within one pixel (NE6).
+#[test]
+fn path_bar_centred_at_1x() {
+    for (width, height) in [(605.0, 423.0), (502.0, 300.0)] {
+        for dark in [true, false] {
+            let look = if dark { "" } else { "-light" };
+            let dir = temp_dir(&format!("narrow-1x-{}{look}", width as u32)).join("a-folder-whose-long-name-makes-the-path-wrap");
+            let deep = dir.join("Projects").join("terminal").join("sub");
+            std::fs::create_dir_all(&deep).unwrap();
+            let mut harness = sized_at(&dir, Explorer::new(deep.display().to_string()), dark, [width, height], 1.0);
+            harness.event(egui::Event::PointerGone);
+            harness.run();
+            assert!(harness.state_mut().explorer.bridge_state()["fold"].is_object(), "no folded folders at {width} points: the \"…\" dots go unchecked");
+            narrow_picture(&mut harness, &format!("explorer-narrow-{}{look}-1x", width as u32));
+        }
     }
 }
 
