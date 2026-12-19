@@ -2310,7 +2310,7 @@ impl Explorer {
             let hint = |ui: &mut egui::Ui| {
                 let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 16.0).min(ui.style().spacing.tooltip_width);
                 ui.set_max_width(room);
-                let text = format!("{}\nClick to open this folder.", path_lines(ui, path, room));
+                let text = format!("{}\n\nClick to open this folder.", path_lines(ui, path, room));
                 ui.label(text);
             };
             if response.on_hover_ui(hint).clicked() {

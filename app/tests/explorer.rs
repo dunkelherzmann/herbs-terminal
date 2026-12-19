@@ -58,6 +58,10 @@ fn sized(dir: &Path, explorer: Explorer, dark: bool, size: [f32; 2]) -> Harness<
         .renderer(common::gpu())
         .build_ui_state(
             |ui, state: &mut State| {
+                // The whole window, as in the app: kittest draws a test's ui 8 points inside its edges.
+                let full = ui.ctx().content_rect();
+                let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(full));
+                ui.set_clip_rect(full);
                 style(ui.ctx(), state.dark);
                 let chrome = Chrome::of(state.dark);
                 let actions = state.explorer.ui(ui, &mut state.shared, &chrome);
@@ -463,17 +467,19 @@ fn narrow_window_keeps_every_control_and_the_path() {
                 let hint = if name == "folded" { "Click to open one of these folders." } else { "Click to open this folder." };
                 let tip = harness.get_by_label_contains(hint);
                 let shown = tip.rect();
-                assert!(shown.left() >= 0.0 && shown.right() <= width, "{label}'s hover text at {shown:?} runs out of a window {width} points wide");
+                // Its frame too: the text plus the hover frame's margin.
+                let margin = harness.ctx.global_style().spacing.menu_margin;
+                assert!(shown.left() - margin.left as f32 >= 0.0 && shown.right() + margin.right as f32 <= width, "{label}'s hover text at {shown:?} runs out of a window {width} points wide");
                 let node = egui_kittest::kittest::NodeT::accesskit_node(&tip);
                 let text = node.label().filter(|l| !l.is_empty()).or_else(|| node.value()).unwrap_or_default();
                 // Each line is a row of its own (none wraps again: rows are about 15.5 points apart), and a long
                 // path breaks only after a separator, never inside a folder's name.
-                let rows = text.lines().count() as f32;
+                let rows = text.lines().filter(|l| !l.is_empty()).count() as f32 + 0.5 * text.lines().filter(|l| l.is_empty()).count() as f32;
                 assert!(shown.height() / rows < 18.0, "{label}'s hover text wraps inside a line: {text:?} is {} points high", shown.height());
                 if name == "crumb" {
                     let lines: Vec<&str> = text.lines().collect();
-                    assert!(lines.len() >= 3, "the test's path is long enough to need two lines at {width} points: {text:?}");
-                    assert!(lines[..lines.len() - 2].iter().all(|l| l.ends_with('/') || l.ends_with('\\')), "the path breaks inside a folder name: {text:?}");
+                    assert!(lines.len() >= 4 && lines[lines.len() - 2].is_empty(), "the test's path needs two lines at {width} points, then a blank line before the hint: {text:?}");
+                    assert!(lines[..lines.len() - 3].iter().all(|l| l.ends_with('/') || l.ends_with('\\')), "the path breaks inside a folder name: {text:?}");
                 }
                 if name == "folded" {
                     // The hover text names the folded folders, as the menu does, not their whole paths, and a blank
@@ -519,8 +525,13 @@ fn narrow_window_keeps_every_control_and_the_path() {
         harness.run();
         assert!(harness.state().explorer.show_hidden(), "Show Hidden Files didn't show them at {width} points");
     }
-    // The light look at Linux's default and smallest windows, with File Actions open too.
-    for (width, height) in [(605.0, 423.0), (502.0, 300.0)] {
+    // The light look at Linux's default and smallest windows and this system's smallest, with the "…" menu, the hover
+    // texts and File Actions open too.
+    let mut sizes = vec![(605.0, 423.0), (502.0, 300.0)];
+    if smallest != 502.0 && smallest != 605.0 {
+        sizes.push((smallest, 423.0));
+    }
+    for (width, height) in sizes {
         let dir = temp_dir(&format!("narrow-light-{}", width as u32));
         let deep = dir.join("Projects").join("terminal").join("sub");
         std::fs::create_dir_all(&deep).unwrap();
@@ -542,6 +553,14 @@ fn narrow_window_keeps_every_control_and_the_path() {
             harness.event(egui::Event::PointerGone);
             harness.run();
         }
+        harness.get_by_label(parent).hover();
+        for _ in 0..40 {
+            harness.step();
+        }
+        harness.run();
+        narrow_picture(&mut harness, &format!("explorer-narrow-{}-hover-crumb-light", width as u32));
+        harness.event(egui::Event::PointerGone);
+        harness.run();
         harness.get_by_label("File actions").click();
         harness.run();
         narrow_picture(&mut harness, &format!("explorer-narrow-{}-actions-light", width as u32));
