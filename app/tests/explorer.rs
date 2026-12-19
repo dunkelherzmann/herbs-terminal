@@ -405,7 +405,9 @@ fn narrow_window_keeps_every_control_and_the_path() {
         sizes.push((smallest, 423.0));
     }
     for (width, height) in sizes {
-        let dir = temp_dir(&format!("narrow-{}", width as u32));
+        // A long folder name ahead of Projects, so the hover text's path needs two lines on every system (Linux's
+        // temporary folder alone is short).
+        let dir = temp_dir(&format!("narrow-{}", width as u32)).join("a-folder-whose-long-name-makes-the-path-wrap");
         let deep = dir.join("Projects").join("terminal").join("sub");
         std::fs::create_dir_all(&deep).unwrap();
         let mut harness = sized(&dir, Explorer::new(deep.display().to_string()), true, [width, height]);
