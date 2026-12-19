@@ -453,8 +453,9 @@ pub struct Explorer {
     focus_filter: bool,
     location: Option<String>,
     focus_location: bool,
-    /// The path's segments as last drawn: name, folder and place on screen (the test bridge clicks them).
-    crumbs_drawn: std::cell::RefCell<Vec<(String, String, Rect, String)>>,
+    /// The path's segments as last drawn: name, folder, place on screen (the test bridge clicks them), the text shown
+    /// and where its letters' ink sits (so a test can measure the text's place in its button).
+    crumbs_drawn: std::cell::RefCell<Vec<(String, String, Rect, String, Rect)>>,
     /// Where "Open with Administrator Mode…" was last drawn, while a folder can't be listed (for the test bridge).
     admin_offer_drawn: Option<Rect>,
     clear_drawn: Option<Rect>,
@@ -844,8 +845,8 @@ impl Explorer {
             "loading": self.loading,
             "editingLocation": self.location.is_some(),
             "adminOffer": self.admin_offer_drawn.filter(|_| self.error.is_some()).map(|r| [r.min.x, r.min.y, r.width(), r.height()]),
-            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown)| {
-                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()]})
+            "crumbs": self.crumbs_drawn.borrow().iter().map(|(name, path, r, shown, ink)| {
+                serde_json::json!({"name": name, "path": path, "shown": shown, "rect": [r.min.x, r.min.y, r.width(), r.height()], "ink": [ink.min.x, ink.min.y, ink.width(), ink.height()]})
             }).collect::<Vec<_>>(),
             // The bridge's words: running, completed, cancelled, or "failed: why".
             "transfers": self.transfers.iter().map(|t| {
@@ -2287,7 +2288,7 @@ impl Explorer {
                 painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Earlier folders"));
                 let list = segments[..folded].iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\n");
-                let response = response.on_hover_text(format!("{list}\nClick to open one of these folders."));
+                let response = response.on_hover_text(format!("{list}\n\nClick to open one of these folders."));
                 egui::Popup::menu(&response).align(egui::RectAlign::BOTTOM_START).show(|ui| {
                     for (name, path) in &segments[..folded] {
                         if ui.button(name.as_str()).on_hover_text(path.as_str()).clicked() {
@@ -2299,13 +2300,20 @@ impl Explorer {
                 continue;
             };
             let (name, path) = &segments[index];
-            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string()));
+            let text_pos = pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0);
+            drawn.push((name.clone(), path.clone(), segment, galley.text().to_string(), ink(&galley).translate(text_pos.to_vec2())));
             let response = ui.interact(segment, self.id.with(("crumb", index)), Sense::click());
             let fill = if response.hovered() { chrome.button_hover } else { chrome.button_fill };
             painter.rect_filled(segment, 4.0, fill);
-            painter.galley(pos2(segment.left() + 4.0, segment.center().y - galley.size().y / 2.0), galley, chrome.text);
+            painter.galley(text_pos, galley, chrome.text);
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-            if response.on_hover_text(format!("{path}\nClick to open this folder.")).clicked() {
+            let hint = |ui: &mut egui::Ui| {
+                let room = (ui.ctx().content_rect().width() - ui.style().spacing.menu_margin.sum().x - 16.0).min(ui.style().spacing.tooltip_width);
+                ui.set_max_width(room);
+                let text = format!("{}\nClick to open this folder.", path_lines(ui, path, room));
+                ui.label(text);
+            };
+            if response.on_hover_ui(hint).clicked() {
                 chosen = Some(path.clone());
             }
         }
@@ -2930,6 +2938,37 @@ fn elide_end(ui: &egui::Ui, text: &str, font: FontId, width: f32) -> String {
 
 /// A rounded, filled navigation button with an icon, for the location bar.
 #[expect(clippy::too_many_arguments, reason = "a drawing helper: each argument is one visible property")]
+/// A path for a hover text `room` points wide, broken into lines after its separators, so a long path wraps between
+/// folder names rather than inside one (egui would break at a "-" or "." first).
+fn path_lines(ui: &egui::Ui, path: &str, room: f32) -> String {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = |text: &str| ui.painter().layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE).size().x;
+    let mut lines: Vec<String> = vec![String::new()];
+    for piece in path.split_inclusive(['/', '\\']) {
+        let line = lines.last_mut().unwrap();
+        if !line.is_empty() && width(&format!("{line}{piece}")) > room {
+            lines.push(piece.to_string());
+        } else {
+            line.push_str(piece);
+        }
+    }
+    lines.join("\n")
+}
+
+/// Where a laid-out text's letters put ink, relative to its galley: the box around every drawn glyph.
+fn ink(galley: &egui::Galley) -> Rect {
+    let mut ink = Rect::NOTHING;
+    for row in &galley.rows {
+        for glyph in &row.glyphs {
+            if !glyph.uv_rect.is_nothing() {
+                let min = row.pos + glyph.pos.to_vec2() + glyph.uv_rect.offset;
+                ink = ink.union(Rect::from_min_size(min, glyph.uv_rect.size));
+            }
+        }
+    }
+    ink
+}
+
 fn nav_button(ui: &mut egui::Ui, chrome: &Chrome, icon: &str, label: &str, hint: &str, width: f32, enabled: bool, on: Option<bool>, tint: Option<Color32>) -> egui::Response {
     let hint = &crate::commands::keys(hint);
     let (rect, response) = ui.allocate_exact_size(vec2(width, 24.0), if enabled { Sense::click() } else { Sense::hover() });

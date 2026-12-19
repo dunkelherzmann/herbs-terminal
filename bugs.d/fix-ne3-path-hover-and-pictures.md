@@ -1,0 +1,4 @@
+- [ ] 2026-12-19 (Mac, *found in review*: the Designer, NE2's narrow pictures): **The path's hover texts in a narrow window.** The "…" button's hint followed the folder names straight on, so it could read as one more folder; a blank line now sets it apart. A folder's hover text broke its path inside a name (at the dash in "herbs-ui-tests-") and sat flush with the window's edge; now it breaks only after a separator and stays inside the window. The narrow pictures add the light "…" menu and hover, take the dark resting one with the pointer off the path, and each has a `.controls.json` beside it: every control's place, and where each folder name's letters sit in its button. <!-- humanize: ok -->
+  - [x] Mac
+  - [ ] Linux
+  - [ ] Windows
