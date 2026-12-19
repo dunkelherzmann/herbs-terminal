@@ -1986,14 +1986,16 @@ impl Explorer {
         }
         // The trailing buttons take their room first; the location fills what is left. In a narrow window the buttons
         // give way in this order, each moving into File Actions, until the path has PATH_ROOM (as the Mac's Finder
-        // moves toolbar items it can't fit into a menu). File Actions itself always stays.
+        // moves toolbar items it can't fit into a menu): the plain commands first, then the ones that show a state, so
+        // Bookmark stays longest, and the lock too while Administrator mode is on. File Actions itself always stays.
         let mut shown = vec![(Act::Location, 40.0), (Act::Reload, 38.0), (Act::Hidden, 44.0), (Act::Bookmark, 38.0)];
         if self.admin_target().is_some() {
             shown.push((Act::Admin, 37.0));
         }
         let trailing = |shown: &[(Act, f32)]| shown.iter().map(|(_, w)| w + 4.0).sum::<f32>() + 39.0 + 4.0;
         let mut moved = Vec::new();
-        for act in [Act::Location, Act::Bookmark, Act::Hidden, Act::Reload, Act::Admin] {
+        let order = if self.admin.is_some() { [Act::Location, Act::Reload, Act::Hidden, Act::Bookmark, Act::Admin] } else { [Act::Location, Act::Reload, Act::Hidden, Act::Admin, Act::Bookmark] };
+        for act in order {
             if row.available_width() - trailing(&shown) >= PATH_ROOM {
                 break;
             }

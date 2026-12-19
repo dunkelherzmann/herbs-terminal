@@ -392,9 +392,15 @@ fn narrow_window_keeps_every_control_and_the_path() {
         // What the toolbar has no room for is in File Actions.
         harness.get_by_label("File actions").click();
         harness.run();
-        for entry in ["Open Location…", "Bookmark This Folder", "Show Hidden Files"] {
+        for entry in ["Open Location…", "Reload", "Show Hidden Files"] {
             assert!(harness.query_by_label(entry).is_some(), "File Actions has no {entry} at {width} points");
         }
+        // Bookmark shows whether this folder is bookmarked, so it stays in the toolbar at Linux's default width.
+        // (Below 480 points the side pane hides, which gives the toolbar more room again.)
+        let in_menu = harness.query_by_label("Bookmark This Folder").is_some();
+        let button = harness.query_by_label("Bookmark").map(|b| b.rect());
+        assert!(in_menu || button.is_some_and(|b| b.right() <= width), "Bookmark is neither in the toolbar nor in File Actions at {width} points");
+        assert!(width != 605.0 || !in_menu, "Bookmark left the toolbar at 605 points");
         picture(&mut harness, &format!("explorer-narrow-{}-actions.png", width as u32));
         harness.get_by_label("Show Hidden Files").click();
         harness.run();
