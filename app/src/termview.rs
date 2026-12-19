@@ -132,8 +132,8 @@ const QUIET: Duration = Duration::from_millis(250);
 pub struct Heard {
     /// The finished lines when the screen last settled.
     said: Vec<String>,
-    /// Whether `said` has been taken yet (before that, there's no typed line to leave out).
-    started: bool,
+    /// The cursor's line then (the prompt), once `said` has been taken: the line typed on, to leave out.
+    typed: Option<String>,
     /// The screen as last seen (finished lines, then the cursor's line), and when it last changed.
     seen: Option<(Vec<String>, String)>,
     changed: Option<Instant>,
@@ -171,20 +171,32 @@ fn finished_lines(session: &Session) -> Option<(Vec<String>, String)> {
 }
 
 /// The lines of `now` that weren't there in `before` (the finished lines when the screen last settled), leaving out
-/// the line typed on then, which is the first new one unless it scrolled away.
-pub fn new_lines(before: &[String], now: &[String], typed_line: bool) -> Vec<String> {
-    let skip = usize::from(typed_line);
-    if before.is_empty() {
-        return now.iter().skip(skip).cloned().collect();
-    }
-    // The output scrolled the screen up by `s` lines: the old lines still on it are at its top.
-    for s in 0..before.len() {
-        let kept = &before[s..];
-        if now.len() >= kept.len() && now[..kept.len()] == *kept {
-            return now[kept.len()..].iter().skip(skip).cloned().collect();
+/// the line typed on then: `typed` holds what it showed (the prompt). That's the first new line starting with the
+/// prompt, or else the first new line; blank lines before it go too (Windows' console can leave one).
+pub fn new_lines(before: &[String], now: &[String], typed: Option<&str>) -> Vec<String> {
+    let fresh = 'fresh: {
+        if before.is_empty() {
+            break 'fresh now;
         }
+        // The output scrolled the screen up by `s` lines: the old lines still on it are at its top.
+        for s in 0..before.len() {
+            let kept = &before[s..];
+            if now.len() >= kept.len() && now[..kept.len()] == *kept {
+                break 'fresh &now[kept.len()..];
+            }
+        }
+        // All of it scrolled away, the typed line too.
+        return now.to_vec();
+    };
+    let Some(prompt) = typed.map(str::trim_end) else { return fresh.to_vec() };
+    let at = fresh.iter().position(|l| !prompt.is_empty() && l.starts_with(prompt)).unwrap_or_else(|| fresh.iter().position(|l| !l.is_empty()).unwrap_or(0));
+    let mut out = fresh.to_vec();
+    if at < out.len() && out[..at].iter().all(|l| l.is_empty()) {
+        out.drain(..=at);
+    } else if at < out.len() {
+        out.remove(at);
     }
-    now.to_vec()
+    out
 }
 
 /// Watches the screen for new output and announces it once it settles; returns when to look again.
@@ -209,15 +221,15 @@ pub fn listen(session: &Session, heard: &mut Heard, listening: bool, pass: u64, 
         return Some(QUIET - waited);
     }
     heard.changed = None;
-    let done = screen.0;
+    let (done, input) = screen;
     if std::mem::take(&mut heard.rebase) {
         heard.said = done;
-        heard.started = true;
+        heard.typed = Some(input);
         return None;
     }
-    let text = new_lines(&heard.said, &done, heard.started).join("\n");
+    let text = new_lines(&heard.said, &done, heard.typed.as_deref()).join("\n");
     heard.said = done;
-    heard.started = true;
+    heard.typed = Some(input);
     let text = text.trim_matches('\n');
     if !text.trim().is_empty() {
         heard.announcement = text.to_string();
@@ -1622,17 +1634,27 @@ mod announce_tests {
     #[test]
     fn new_output_is_read_without_the_typed_command() {
         // The prompt line, now holding the typed command, is the first new line; the output follows it.
-        assert_eq!(new_lines(&lines("login|"), &lines("login|$ echo hi|hi|"), true), lines("hi|"));
+        let p = Some("$");
+        assert_eq!(new_lines(&lines("login|"), &lines("login|$ echo hi|hi|"), p), lines("hi|"));
         // Output that scrolled the screen keeps only what's new.
-        assert_eq!(new_lines(&lines("a|b|c|"), &lines("c|$ seq 2|1|2|"), true), lines("1|2|"));
+        assert_eq!(new_lines(&lines("a|b|c|"), &lines("c|$ seq 2|1|2|"), p), lines("1|2|"));
         // After a clear, the command was typed on the top line.
-        assert_eq!(new_lines(&[], &lines("$ ls|x|"), true), lines("x|"));
+        assert_eq!(new_lines(&[], &lines("$ ls|x|"), p), lines("x|"));
+        // Windows' console can put a blank line above the typed one.
+        let old = vec!["a".to_string()];
+        let now = vec!["a".to_string(), String::new(), "$ echo NE^W".to_string(), "NEW".to_string()];
+        assert_eq!(new_lines(&old, &now, p), lines("NEW|"));
+        // A blank line of output stays when the prompt shows below it.
+        let now = vec!["a".to_string(), "x".to_string(), String::new(), "$ echo".to_string(), "y".to_string()];
+        assert_eq!(new_lines(&old, &now, p), vec!["x".to_string(), String::new(), "y".to_string()]);
+        // With an empty prompt line, the first line with text is the typed one.
+        assert_eq!(new_lines(&old, &lines("a|ls|x|"), Some("")), lines("x|"));
         // The first output of a new terminal is all read.
-        assert_eq!(new_lines(&[], &lines("Last login|"), false), lines("Last login|"));
+        assert_eq!(new_lines(&[], &lines("Last login|"), None), lines("Last login|"));
         // Output longer than the screen: everything on it is new.
-        assert_eq!(new_lines(&lines("a|b|"), &lines("7|8|9|"), true), lines("7|8|9|"));
+        assert_eq!(new_lines(&lines("a|b|"), &lines("7|8|9|"), p), lines("7|8|9|"));
         // Typing without Return announces nothing.
-        assert!(new_lines(&lines("a|b|"), &lines("a|b|"), true).is_empty());
+        assert!(new_lines(&lines("a|b|"), &lines("a|b|"), p).is_empty());
     }
 }
 
