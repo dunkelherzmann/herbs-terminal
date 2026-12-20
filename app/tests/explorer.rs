@@ -391,6 +391,13 @@ fn inset(shown: egui::Rect, margin: egui::Margin, width: f32, height: f32) -> bo
     frame.left() >= EDGE - 0.5 && frame.top() >= EDGE - 0.5 && frame.right() <= width - EDGE + 0.5 && frame.bottom() <= height - EDGE + 0.5
 }
 
+/// Rests the pointer on the "…" button near its bottom right corner: the drawn arrow then points at the button from below
+/// and leaves its dots in view, so the pictures show the hover tint behind them.
+fn hover_folded(harness: &mut Harness<'static, State>) {
+    let button = harness.get_by_label("Earlier folders").rect();
+    harness.hover_at(button.right_bottom() - egui::vec2(2.0, 2.0));
+}
+
 fn narrow_picture(harness: &mut Harness<'static, State>, name: &str) {
     picture(harness, &format!("{name}.png"));
     fn walk(node: egui_kittest::kittest::AccessKitNode<'_>, ppp: f64, out: &mut Vec<serde_json::Value>) {
@@ -532,7 +539,11 @@ fn narrow_window_keeps_every_control_and_the_path() {
                 assert!(width != 605.0, "no {label} at 605 points: {crumbs:?}");
                 continue;
             }
-            harness.get_by_label(label).hover();
+            if name == "folded" {
+                hover_folded(&mut harness);
+            } else {
+                harness.get_by_label(label).hover();
+            }
             for _ in 0..40 {
                 harness.step();
             }
@@ -614,7 +625,7 @@ fn narrow_window_keeps_every_control_and_the_path() {
             narrow_picture(&mut harness, &format!("explorer-narrow-{}-folded-light", width as u32));
             harness.key_press(egui::Key::Escape);
             harness.run();
-            harness.get_by_label("Earlier folders").hover();
+            hover_folded(&mut harness);
             for _ in 0..40 {
                 harness.step();
             }
